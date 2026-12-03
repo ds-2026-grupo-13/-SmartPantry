@@ -1,0 +1,32 @@
+@if (isLoading) {
+  <span class="badge bg-light text-muted border" data-testid="compat-loading">
+    <i class="fas fa-spinner fa-spin me-1"></i>{{ '::Compatibility:Checking' | abpLocalization }}
+  </span>
+}
+
+@if (hasError) {
+  <span class="badge bg-light text-danger border" data-testid="compat-error">
+    <i class="fas fa-exclamation-circle me-1"></i>{{ '::Compatibility:Error' | abpLocalization }}
+  </span>
+}
+
+@if (isVisible && result) {
+  @switch (result.status) {
+    @case (CompatibilityStatus.HasWarnings) {
+      <span class="badge bg-danger text-wrap text-start" data-testid="compat-warning">
+        <i class="fas fa-exclamation-triangle me-1"></i>{{ '::Compatibility:Contains' | abpLocalization }}:
+        <span data-testid="compat-matched-terms">{{ result.matchedTerms?.join(', ') }}</span>
+      </span>
+    }
+    @case (CompatibilityStatus.Unverifiable) {
+      <span class="badge bg-warning text-dark text-wrap text-start" data-testid="compat-unverifiable">
+        <i class="fas fa-question-circle me-1"></i>{{ '::Compatibility:Unverifiable' | abpLocalization }}
+      </span>
+    }
+    @case (CompatibilityStatus.NoWarnings) {
+      <span class="badge bg-success" data-testid="compat-ok">
+        <i class="fas fa-check-circle me-1"></i>{{ '::Compatibility:NoWarnings' | abpLocalization }}
+      </span>
+    }
+  }
+}

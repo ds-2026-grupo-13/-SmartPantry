@@ -24,5 +24,19 @@ function configureRoutes() {
       order: 2,
       layout: eLayoutType.application,
     },
+        {
+      path: '/preferences',
+      name: '::Menu:MyPreferences',
+      iconClass: 'fas fa-allergies',
+      order: 3,
+      layout: eLayoutType.application,
+    },
+        {
+      path: '/alerts',
+      name: '::Menu:MyAlerts',
+      iconClass: 'fas fa-bell',
+      order: 4,
+      layout: eLayoutType.application,
+    },    
   ]);
 }

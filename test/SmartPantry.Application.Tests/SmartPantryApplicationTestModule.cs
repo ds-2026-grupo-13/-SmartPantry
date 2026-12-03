@@ -14,6 +14,7 @@ using Volo.Abp.Domain.Repositories;
 using Volo.Abp.Modularity;
 using Volo.Abp.OpenIddict.Applications;
 using Volo.Abp.PermissionManagement;
+using SmartPantry.Preferences;
 
 namespace SmartPantry;
 
@@ -171,7 +172,46 @@ public class SmartPantryApplicationTestModule : AbpModule
             });
 
         context.Services.AddSingleton<IRepository<PantryItem, Guid>>(pantryRepo);
+        // Repositorio en memoria para UserDietaryPreference (RF-03)
+        var preferences = new ConcurrentDictionary<Guid, UserDietaryPreference>();
+        var preferenceRepo = Substitute.For<IRepository<UserDietaryPreference, Guid>>();
 
+        preferenceRepo.InsertAsync(Arg.Any<UserDietaryPreference>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var p = ci.ArgAt<UserDietaryPreference>(0);
+                // Simula el índice único sobre OwnerId que existe en la base real
+                if (preferences.Values.Any(x => x.OwnerId == p.OwnerId && x.Id != p.Id))
+                {
+                    throw new InvalidOperationException("Ya existen preferencias para este usuario (índice único OwnerId).");
+                }
+                preferences[p.Id] = p;
+                return Task.FromResult(p);
+            });
+
+        preferenceRepo.UpdateAsync(Arg.Any<UserDietaryPreference>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var p = ci.ArgAt<UserDietaryPreference>(0);
+                preferences[p.Id] = p;
+                return Task.FromResult(p);
+            });
+
+        preferenceRepo.FindAsync(Arg.Any<Expression<Func<UserDietaryPreference, bool>>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var predicate = ci.ArgAt<Expression<Func<UserDietaryPreference, bool>>>(0).Compile();
+                return Task.FromResult(preferences.Values.FirstOrDefault(predicate));
+            });
+
+        preferenceRepo.GetListAsync(Arg.Any<Expression<Func<UserDietaryPreference, bool>>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var predicate = ci.ArgAt<Expression<Func<UserDietaryPreference, bool>>>(0).Compile();
+                return Task.FromResult(preferences.Values.Where(predicate).ToList());
+            });
+
+        context.Services.AddSingleton<IRepository<UserDietaryPreference, Guid>>(preferenceRepo);
         // Mocks para evitar dependencias de AuditLogging durante las pruebas
         context.Services.AddSingleton(Substitute.For<Volo.Abp.AuditLogging.IAuditLogRepository>());
         context.Services.AddSingleton(Substitute.For<Volo.Abp.AuditLogging.IAuditLogInfoToAuditLogConverter>());
