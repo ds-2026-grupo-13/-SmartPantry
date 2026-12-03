@@ -8,17 +8,22 @@ using Volo.Abp.Users;
 namespace SmartPantry.Preferences;
 
 /// <summary>
-/// Administra las preferencias alimentarias del usuario autenticado (RF-03 / HU-01).
+/// Administra las preferencias alimentarias del usuario autenticado (RF-03 / HU-01)
+/// y contrasta productos contra ellas (RF-12 / RN-02).
 /// Nunca recibe un id de usuario: el dueño sale siempre del token (CurrentUser).
 /// </summary>
 [Authorize]
 public class DietaryPreferenceAppService : SmartPantryAppService, IDietaryPreferenceAppService
 {
     private readonly IRepository<UserDietaryPreference, Guid> _preferenceRepository;
+    private readonly AllergenCompatibilityEvaluator _compatibilityEvaluator;
 
-    public DietaryPreferenceAppService(IRepository<UserDietaryPreference, Guid> preferenceRepository)
+    public DietaryPreferenceAppService(
+        IRepository<UserDietaryPreference, Guid> preferenceRepository,
+        AllergenCompatibilityEvaluator compatibilityEvaluator)
     {
         _preferenceRepository = preferenceRepository;
+        _compatibilityEvaluator = compatibilityEvaluator;
     }
 
     public async Task<DietaryPreferenceDto> GetAsync()
@@ -55,6 +60,24 @@ public class DietaryPreferenceAppService : SmartPantryAppService, IDietaryPrefer
         }
 
         return MapToDto(preference);
+    }
+
+    public async Task<CompatibilityCheckResultDto> CheckCompatibilityAsync(CheckCompatibilityInput input)
+    {
+        var preference = await FindCurrentUserPreferenceAsync();
+
+        // Sin preferencias guardadas se usan los valores por defecto: sin términos y alertas activas
+        var watchedTerms = preference?.WatchedTerms ?? Array.Empty<string>();
+        var showAlerts = preference?.ShowAlertsOnScreen ?? true;
+
+        var result = _compatibilityEvaluator.Evaluate(input.Ingredients, input.Allergens, watchedTerms);
+
+        return new CompatibilityCheckResultDto
+        {
+            Status = result.Status,
+            MatchedTerms = result.MatchedTerms.ToList(),
+            ShowAlertsOnScreen = showAlerts
+        };
     }
 
     private async Task<UserDietaryPreference?> FindCurrentUserPreferenceAsync()

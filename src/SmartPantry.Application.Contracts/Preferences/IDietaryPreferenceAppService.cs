@@ -10,4 +10,7 @@ public interface IDietaryPreferenceAppService : IApplicationService
 
     /// <summary>Crea o reemplaza las preferencias del usuario actual.</summary>
     Task<DietaryPreferenceDto> UpdateAsync(UpdateDietaryPreferenceDto input);
+
+    /// <summary>Contrasta los datos de un producto con las preferencias del usuario actual (RF-12 / RN-02).</summary>
+    Task<CompatibilityCheckResultDto> CheckCompatibilityAsync(CheckCompatibilityInput input);
 }

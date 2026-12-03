@@ -84,4 +84,68 @@ public class DietaryPreferenceAppService_Tests : SmartPantryApplicationTestBase<
                 WatchedTerms = new List<string> { "gluten;soja" }
             }));
     }
+    [Fact]
+    public async Task CheckCompatibility_Should_Warn_With_Current_User_Terms()
+    {
+        await _appService.UpdateAsync(new UpdateDietaryPreferenceDto
+        {
+            WatchedTerms = new List<string> { "gluten", "maní" },
+            ShowAlertsOnScreen = true
+        });
+
+        var result = await _appService.CheckCompatibilityAsync(new CheckCompatibilityInput
+        {
+            Ingredients = "Harina de trigo, azúcar, sal"
+        });
+
+        result.Status.ShouldBe(CompatibilityStatus.HasWarnings);
+        result.MatchedTerms.ShouldBe(new[] { "gluten" });
+        result.ShowAlertsOnScreen.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task CheckCompatibility_Should_Be_Unverifiable_When_Product_Has_No_Data()
+    {
+        await _appService.UpdateAsync(new UpdateDietaryPreferenceDto
+        {
+            WatchedTerms = new List<string> { "leche" },
+            ShowAlertsOnScreen = true
+        });
+
+        var result = await _appService.CheckCompatibilityAsync(new CheckCompatibilityInput());
+
+        // RN-02: nunca se informa "sin advertencias" si faltan los datos
+        result.Status.ShouldBe(CompatibilityStatus.Unverifiable);
+        result.MatchedTerms.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task CheckCompatibility_Should_Use_Defaults_When_User_Never_Saved_Preferences()
+    {
+        var result = await _appService.CheckCompatibilityAsync(new CheckCompatibilityInput
+        {
+            Allergens = new List<string> { "en:milk" }
+        });
+
+        result.Status.ShouldBe(CompatibilityStatus.NoWarnings);
+        result.ShowAlertsOnScreen.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task CheckCompatibility_Should_Still_Evaluate_When_Alerts_Are_Hidden()
+    {
+        await _appService.UpdateAsync(new UpdateDietaryPreferenceDto
+        {
+            WatchedTerms = new List<string> { "leche" },
+            ShowAlertsOnScreen = false
+        });
+
+        var result = await _appService.CheckCompatibilityAsync(new CheckCompatibilityInput
+        {
+            Allergens = new List<string> { "en:milk" }
+        });
+
+        result.Status.ShouldBe(CompatibilityStatus.HasWarnings);
+        result.ShowAlertsOnScreen.ShouldBeFalse();
+    }
 }
