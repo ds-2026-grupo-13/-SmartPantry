@@ -60,7 +60,7 @@ public class DietaryPreferenceAppService : SmartPantryAppService, IDietaryPrefer
     private async Task<UserDietaryPreference?> FindCurrentUserPreferenceAsync()
     {
         var currentUserId = CurrentUser.GetId();
-        return await _preferenceRepository.FirstOrDefaultAsync(x => x.OwnerId == currentUserId);
+        return await _preferenceRepository.FindAsync(x => x.OwnerId == currentUserId);
     }
 
     private static DietaryPreferenceDto MapToDto(UserDietaryPreference preference)

@@ -29,7 +29,7 @@ public class DietaryPreferenceAppService_Tests : SmartPantryApplicationTestBase<
 
         result.WatchedTerms.ShouldBeEmpty();
         result.ShowAlertsOnScreen.ShouldBeTrue();
-        (await _repository.CountAsync(x => x.OwnerId == CurrentUserId)).ShouldBe(0);
+        (await _repository.GetListAsync(x => x.OwnerId == CurrentUserId)).Count.ShouldBe(0);
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class DietaryPreferenceAppService_Tests : SmartPantryApplicationTestBase<
         updated.ShowAlertsOnScreen.ShouldBeFalse();
 
         // Sigue habiendo UNA sola fila para el usuario
-        (await _repository.CountAsync(x => x.OwnerId == CurrentUserId)).ShouldBe(1);
+        (await _repository.GetListAsync(x => x.OwnerId == CurrentUserId)).Count.ShouldBe(1);
 
         var fromGet = await _appService.GetAsync();
         fromGet.WatchedTerms.ShouldBe(new[] { "leche" });
