@@ -31,5 +31,12 @@ function configureRoutes() {
       order: 3,
       layout: eLayoutType.application,
     },
+        {
+      path: '/alerts',
+      name: '::Menu:MyAlerts',
+      iconClass: 'fas fa-bell',
+      order: 4,
+      layout: eLayoutType.application,
+    },    
   ]);
 }

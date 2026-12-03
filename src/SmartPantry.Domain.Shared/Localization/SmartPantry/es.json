@@ -109,6 +109,19 @@
     "Compatibility:Error": "No se pudo verificar la compatibilidad.",
     "Compatibility:Contains": "Contiene",
     "Compatibility:Unverifiable": "No verificable: el producto no informa ingredientes ni alérgenos",
-    "Compatibility:NoWarnings": "Sin advertencias según tus preferencias"
+    "Compatibility:NoWarnings": "Sin advertencias según tus preferencias",
+    "Menu:MyAlerts": "Mis alertas",
+    "Alerts:Title": "Mis alertas de vencimiento",
+    "Alerts:Subtitle": "Productos de tu despensa que vencen en los próximos días o ya vencieron. Se revisan automáticamente cada hora.",
+    "Alerts:Loading": "Cargando tus alertas...",
+    "Alerts:Error": "No se pudieron cargar tus alertas. Comprobá la conexión e intentá nuevamente.",
+    "Alerts:Retry": "Reintentar",
+    "Alerts:Empty": "No tenés productos próximos a vencer.",
+    "Alerts:GoToPantry": "Ir a mi despensa",
+    "Alerts:ExpirationDate": "Vence el",
+    "Alerts:Expired": "Vencido",
+    "Alerts:ExpiresToday": "Vence hoy",
+    "Alerts:ExpiresTomorrow": "Vence mañana",
+    "Alerts:ExpiresInDays": "Vence en {0} días"
   }
 }

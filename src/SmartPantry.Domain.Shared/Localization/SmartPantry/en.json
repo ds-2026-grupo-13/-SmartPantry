@@ -76,6 +76,19 @@
     "Compatibility:Error": "Compatibility could not be checked.",
     "Compatibility:Contains": "Contains",
     "Compatibility:Unverifiable": "Not verifiable: the product does not report ingredients or allergens",
-    "Compatibility:NoWarnings": "No warnings for your preferences"
+    "Compatibility:NoWarnings": "No warnings for your preferences",
+    "Menu:MyAlerts": "My alerts",
+    "Alerts:Title": "My expiration alerts",
+    "Alerts:Subtitle": "Pantry products that expire in the next few days or have already expired. They are checked automatically every hour.",
+    "Alerts:Loading": "Loading your alerts...",
+    "Alerts:Error": "Your alerts could not be loaded. Check your connection and try again.",
+    "Alerts:Retry": "Retry",
+    "Alerts:Empty": "You have no products about to expire.",
+    "Alerts:GoToPantry": "Go to my pantry",
+    "Alerts:ExpirationDate": "Expires on",
+    "Alerts:Expired": "Expired",
+    "Alerts:ExpiresToday": "Expires today",
+    "Alerts:ExpiresTomorrow": "Expires tomorrow",
+    "Alerts:ExpiresInDays": "Expires in {0} days"
   }
 }

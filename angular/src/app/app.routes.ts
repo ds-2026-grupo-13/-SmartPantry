@@ -18,6 +18,11 @@ export const APP_ROUTES: Routes = [
     loadComponent: () =>
       import('./preferences/preferences.component').then(c => c.PreferencesComponent),
   },
+    {
+    path: 'alerts',
+    canActivate: [authGuard],
+    loadComponent: () => import('./alerts/alerts.component').then(c => c.AlertsComponent),
+  },
   {
     path: 'account',
     loadChildren: () => import('@abp/ng.account').then(c => c.createRoutes()),
