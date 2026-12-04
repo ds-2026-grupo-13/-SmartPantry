@@ -150,4 +150,22 @@ public class PantryItem_Tests
         warning.Message.ShouldNotBeNull();
         warning.Message.ShouldContain("próximo a vencer");
     }
+
+    [Fact]
+    public void Should_Normalize_And_Validate_Notes()
+    {
+        var item = new PantryItem(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        item.Notes.ShouldBeNull();
+
+        item.SetNotes("  hola  ");
+        item.Notes.ShouldBe("hola");
+
+        item.SetNotes("   ");
+        item.Notes.ShouldBeNull();
+
+        item.SetNotes(new string('x', PantryItemConsts.MaxNotesLength));
+        item.Notes!.Length.ShouldBe(PantryItemConsts.MaxNotesLength);
+
+        Should.Throw<ArgumentException>(() => item.SetNotes(new string('x', PantryItemConsts.MaxNotesLength + 1)));
+    }
 }

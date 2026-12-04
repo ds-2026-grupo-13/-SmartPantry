@@ -1,4 +1,8 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Volo.Abp.AuditLogging.EntityFrameworkCore;
 using Volo.Abp.BackgroundJobs.EntityFrameworkCore;
 using Volo.Abp.BlobStoring.Database.EntityFrameworkCore;
@@ -91,6 +95,25 @@ public class SmartPantryDbContext :
             b.Property(x => x.Name).IsRequired().HasMaxLength(ProductConsts.MaxNameLength);
             b.Property(x => x.Brand).IsRequired().HasMaxLength(ProductConsts.MaxBrandLength);
             b.Property(x => x.Barcode).IsRequired().HasMaxLength(ProductConsts.MaxBarcodeLength);
+            b.Property(x => x.Categories).HasMaxLength(ProductConsts.MaxCategoriesLength).IsRequired(false);
+            b.Property(x => x.IngredientsText).HasMaxLength(ProductConsts.MaxIngredientsTextLength).IsRequired(false);
+            b.Property(x => x.ImageUrl).HasMaxLength(ProductConsts.MaxImageUrlLength).IsRequired(false);
+            b.Property(x => x.NutriScore).HasMaxLength(ProductConsts.MaxNutriScoreLength).IsRequired(false);
+            b.Property(x => x.NovaGroup).IsRequired(false);
+            b.Property(x => x.Allergens)
+                .HasMaxLength(ProductConsts.MaxAllergensLength)
+                .HasConversion(
+                    v => string.Join(',', v),
+                    v => string.IsNullOrEmpty(v)
+                        ? new List<string>()
+                        : v.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList(),
+                    new ValueComparer<List<string>>(
+                        (a, c) => a!.SequenceEqual(c!),
+                        v => v.Aggregate(0, (hash, s) => HashCode.Combine(hash, s.GetHashCode())),
+                        v => v.ToList()));
+
+            // RF-08 / RN-04: un único producto interno por código de barras.
+            b.HasIndex(x => x.Barcode).IsUnique();
         });
 
         builder.Entity<PantryItem>(b =>
@@ -103,6 +126,7 @@ public class SmartPantryDbContext :
             b.Property(x => x.ExpirationDate).IsRequired(false);
             b.Property(x => x.Quantity).HasColumnType("decimal(18,2)").IsRequired(false);
             b.Property(x => x.Unit).HasMaxLength(PantryItemConsts.MaxUnitLength).IsRequired(false);
+            b.Property(x => x.Notes).HasMaxLength(PantryItemConsts.MaxNotesLength).IsRequired(false);
 
             b.HasIndex(x => x.OwnerId);
             b.HasIndex(x => x.ProductId);
