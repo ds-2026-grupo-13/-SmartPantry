@@ -42,6 +42,23 @@
     "Pantry:ActionError": "Could not complete the requested operation. Please try again.",
     "Pantry:Validation:QuantityMin": "Quantity cannot be negative.",
     "Pantry:Validation:UnitMaxLength": "Unit cannot exceed 32 characters.",
-    "Pantry:Validation:InvalidDate": "Please enter a valid expiration date."
+    "Pantry:Validation:InvalidDate": "Please enter a valid expiration date.",
+    "Pantry:Add": "Add to my pantry",
+    "Pantry:AddTitle": "Save and add to my pantry",
+    "Pantry:SaveAndAdd": "Save and add",
+    "Pantry:Barcode": "Barcode",
+    "Pantry:LookupBarcode": "Look up data",
+    "Pantry:Lookup:Loading": "Looking up the product in Open Food Facts...",
+    "Pantry:Lookup:Found": "Product found: the available name and brand were filled in.",
+    "Pantry:Lookup:NotFound": "Product not found in the external catalog. You can enter the data manually.",
+    "Pantry:Lookup:Error": "The external catalog could not be queried. You can enter the data manually.",
+    "Pantry:Notes": "Private note",
+    "Pantry:NotesPlaceholder": "Write a note only you can see (optional)",
+    "Pantry:NotesHelp": "Maximum 500 characters. Only you can see this note.",
+    "Pantry:CreateError": "The product could not be saved to your pantry. Check the data and try again.",
+    "Pantry:Validation:BarcodeRequired": "Enter the product barcode.",
+    "Pantry:Validation:NameRequired": "Enter the product name.",
+    "Pantry:Validation:BrandRequired": "Enter the product brand.",
+    "Pantry:Validation:NotesMaxLength": "The note cannot exceed 500 characters."
   }
 }

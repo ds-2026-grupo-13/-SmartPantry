@@ -198,5 +198,88 @@ public class PantryAppService_Tests : SmartPantryApplicationTestBase<SmartPantry
         unchanged.Quantity.ShouldBe(250);
         unchanged.Status.ShouldBe(PantryItemStatus.Active);
     }
-}
 
+    [Fact]
+    public async Task Should_Create_Update_And_Clear_Private_Notes()
+    {
+        var product = await _productRepository.InsertAsync(
+            new Product(Guid.NewGuid(), "Lentejas", "Marolio", "7790006004444"));
+
+        var created = await _pantryAppService.CreateAsync(new CreatePantryItemDto
+        {
+            ProductId = product.Id,
+            Quantity = 1,
+            Unit = "paquete",
+            Notes = "  Comprar más para la receta del domingo  "
+        });
+        created.Notes.ShouldBe("Comprar más para la receta del domingo");
+
+        var edited = await _pantryAppService.UpdateAsync(created.Id, new UpdatePantryItemDto
+        {
+            Quantity = 1,
+            Unit = "paquete",
+            Notes = "Ya no hace falta"
+        });
+        edited.Notes.ShouldBe("Ya no hace falta");
+        (await _pantryAppService.GetAsync(created.Id)).Notes.ShouldBe("Ya no hace falta");
+
+        var cleared = await _pantryAppService.UpdateAsync(created.Id, new UpdatePantryItemDto
+        {
+            Quantity = 1,
+            Unit = "paquete",
+            Notes = "   "
+        });
+        cleared.Notes.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task Should_Reject_Notes_Longer_Than_500_Characters()
+    {
+        var product = await _productRepository.InsertAsync(
+            new Product(Guid.NewGuid(), "Porotos", "Marolio", "7790007003333"));
+        var tooLong = new string('a', PantryItemConsts.MaxNotesLength + 1);
+
+        await Should.ThrowAsync<AbpValidationException>(async () =>
+        {
+            await _pantryAppService.CreateAsync(new CreatePantryItemDto
+            {
+                ProductId = product.Id,
+                Notes = tooLong
+            });
+        });
+
+        var created = await _pantryAppService.CreateAsync(new CreatePantryItemDto { ProductId = product.Id });
+        await Should.ThrowAsync<AbpValidationException>(async () =>
+        {
+            await _pantryAppService.UpdateAsync(created.Id, new UpdatePantryItemDto { Notes = tooLong });
+        });
+    }
+
+    [Fact]
+    public async Task Should_Not_Expose_Or_Edit_Another_Users_Notes()
+    {
+        var product = await _productRepository.InsertAsync(
+            new Product(Guid.NewGuid(), "Garbanzos", "Marolio", "7790008002222"));
+        var otherUserId = Guid.NewGuid();
+        var foreignItem = await _pantryItemRepository.InsertAsync(
+            new PantryItem(Guid.NewGuid(), otherUserId, product.Id, null, PantryItemStatus.Active, 1, "lata", "Nota secreta"));
+
+        // El listado del usuario actual no incluye el ítem (ni su nota)
+        var list = await _pantryAppService.GetListAsync(new GetPantryItemsInput());
+        list.Items.ShouldNotContain(x => x.Id == foreignItem.Id);
+        list.Items.ShouldNotContain(x => x.Notes == "Nota secreta");
+
+        // No se puede leer ni editar el ítem ajeno
+        await Should.ThrowAsync<EntityNotFoundException>(async () =>
+        {
+            await _pantryAppService.GetAsync(foreignItem.Id);
+        });
+        await Should.ThrowAsync<EntityNotFoundException>(async () =>
+        {
+            await _pantryAppService.UpdateAsync(foreignItem.Id, new UpdatePantryItemDto { Notes = "Pisada" });
+        });
+
+        var unchanged = await _pantryItemRepository.GetAsync(foreignItem.Id);
+        unchanged.Notes.ShouldBe("Nota secreta");
+    }
+}

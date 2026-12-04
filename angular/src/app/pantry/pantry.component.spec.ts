@@ -1,7 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ListService, LocalizationService, PagedResultDto } from '@abp/ng.core';
 import { Confirmation, ConfirmationService } from '@abp/ng.theme.shared';
+import { ExternalProductLookupStatus, ExternalProductService } from '@proxy/external-products';
 import { PantryItemDto, PantryItemStatus, PantryService } from '@proxy/pantry';
+import { ProductService } from '@proxy/products';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PantryComponent } from './pantry.component';
@@ -27,9 +29,18 @@ describe('PantryComponent', () => {
 
   let pantryServiceMock: {
     getList: ReturnType<typeof vi.fn>;
+    create: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
     markAsConsumed: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
+  };
+
+  let productServiceMock: {
+    create: ReturnType<typeof vi.fn>;
+  };
+
+  let externalProductServiceMock: {
+    getByBarcode: ReturnType<typeof vi.fn>;
   };
 
   let confirmationServiceMock: {
@@ -45,10 +56,14 @@ describe('PantryComponent', () => {
   beforeEach(async () => {
     pantryServiceMock = {
       getList: vi.fn(),
+      create: vi.fn(),
       update: vi.fn(),
       markAsConsumed: vi.fn(),
       delete: vi.fn(),
     };
+
+    productServiceMock = { create: vi.fn() };
+    externalProductServiceMock = { getByBarcode: vi.fn() };
 
     confirmationServiceMock = {
       warn: vi.fn(),
@@ -64,6 +79,8 @@ describe('PantryComponent', () => {
       imports: [PantryComponent],
       providers: [
         { provide: PantryService, useValue: pantryServiceMock },
+        { provide: ProductService, useValue: productServiceMock },
+        { provide: ExternalProductService, useValue: externalProductServiceMock },
         { provide: ConfirmationService, useValue: confirmationServiceMock },
         { provide: LocalizationService, useValue: localizationServiceMock },
       ],
@@ -260,5 +277,220 @@ describe('PantryComponent', () => {
       skipHandleError: true,
     });
   });
-});
 
+  describe('Guardar y agregar a la despensa (RF-08 + RF-10)', () => {
+    function createComponentWithEmptyList(): HTMLElement {
+      pantryServiceMock.getList.mockReturnValue(of({ items: [], totalCount: 0 }));
+      fixture = TestBed.createComponent(PantryComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    }
+
+    it('debe abrir el formulario de alta con el boton "Agregar"', () => {
+      const compiled = createComponentWithEmptyList();
+      expect(compiled.querySelector('[data-testid="create-panel"]')).toBeNull();
+
+      (compiled.querySelector('[data-testid="add-button"]') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(component.isCreating).toBe(true);
+      expect(compiled.querySelector('[data-testid="create-panel"]')).not.toBeNull();
+    });
+
+    it('no debe invocar al servidor si faltan datos obligatorios o la nota es demasiado larga', () => {
+      const compiled = createComponentWithEmptyList();
+      component.openCreate();
+      fixture.detectChanges();
+
+      component.saveCreate();
+      fixture.detectChanges();
+
+      expect(component.createForm.invalid).toBe(true);
+      expect(productServiceMock.create).not.toHaveBeenCalled();
+      expect(compiled.querySelector('[data-testid="error-barcode-required"]')).not.toBeNull();
+      expect(compiled.querySelector('[data-testid="error-name-required"]')).not.toBeNull();
+      expect(compiled.querySelector('[data-testid="error-brand-required"]')).not.toBeNull();
+
+      component.createForm.patchValue({
+        barcode: '7790001234567',
+        name: 'Arroz',
+        brand: 'Gallo',
+        notes: 'a'.repeat(501),
+      });
+      component.saveCreate();
+      fixture.detectChanges();
+
+      expect(component.createForm.get('notes')?.hasError('maxlength')).toBe(true);
+      expect(productServiceMock.create).not.toHaveBeenCalled();
+      expect(pantryServiceMock.create).not.toHaveBeenCalled();
+    });
+
+    it('debe guardar el producto y luego agregarlo a la despensa con cantidad, unidad, vencimiento y nota', () => {
+      createComponentWithEmptyList();
+      productServiceMock.create.mockReturnValue(of({ id: 'prod-1', name: 'Arroz', brand: 'Gallo' }));
+      pantryServiceMock.create.mockReturnValue(of({ id: 'item-1' }));
+
+      component.openCreate();
+      component.createForm.patchValue({
+        barcode: ' 7790001234567 ',
+        name: ' Arroz ',
+        brand: ' Gallo ',
+        quantity: 2,
+        unit: ' kg ',
+        expirationDate: '2027-05-10',
+        notes: ' Para el domingo ',
+      });
+      component.saveCreate();
+
+      expect(productServiceMock.create).toHaveBeenCalledWith(
+        { barcode: '7790001234567', name: 'Arroz', brand: 'Gallo' },
+        { skipHandleError: true }
+      );
+      expect(pantryServiceMock.create).toHaveBeenCalledWith(
+        {
+          productId: 'prod-1',
+          quantity: 2,
+          unit: 'kg',
+          expirationDate: '2027-05-10T00:00:00Z',
+          notes: 'Para el domingo',
+        },
+        { skipHandleError: true }
+      );
+      expect(component.isCreating).toBe(false);
+      // Recarga el listado luego de agregar
+      expect(pantryServiceMock.getList).toHaveBeenCalledTimes(2);
+    });
+
+    it('debe enviar los campos opcionales como null cuando se dejan vacios', () => {
+      createComponentWithEmptyList();
+      productServiceMock.create.mockReturnValue(of({ id: 'prod-2' }));
+      pantryServiceMock.create.mockReturnValue(of({ id: 'item-2' }));
+
+      component.openCreate();
+      component.createForm.patchValue({ barcode: '123', name: 'Sal', brand: 'Celusal' });
+      component.saveCreate();
+
+      expect(pantryServiceMock.create).toHaveBeenCalledWith(
+        { productId: 'prod-2', quantity: null, unit: null, expirationDate: null, notes: null },
+        { skipHandleError: true }
+      );
+    });
+
+    it('debe mostrar un error y mantener el formulario abierto si falla el guardado', () => {
+      const compiled = createComponentWithEmptyList();
+      productServiceMock.create.mockReturnValue(throwError(() => new Error('boom')));
+
+      component.openCreate();
+      component.createForm.patchValue({ barcode: '123', name: 'Sal', brand: 'Celusal' });
+      component.saveCreate();
+      fixture.detectChanges();
+
+      expect(pantryServiceMock.create).not.toHaveBeenCalled();
+      expect(component.isCreating).toBe(true);
+      expect(component.isCreatingSaving).toBe(false);
+      expect(compiled.querySelector('[data-testid="create-server-error"]')).not.toBeNull();
+    });
+
+    it('debe precargar nombre y marca desde el catalogo externo sin inventar datos faltantes', () => {
+      createComponentWithEmptyList();
+      externalProductServiceMock.getByBarcode.mockReturnValue(
+        of({ status: ExternalProductLookupStatus.Found, barcode: '123', name: 'Leche', brand: null })
+      );
+
+      component.openCreate();
+      component.createForm.patchValue({ barcode: '123' });
+      component.lookupBarcode();
+
+      expect(component.barcodeLookupState).toBe('found');
+      expect(component.createForm.get('name')?.value).toBe('Leche');
+      expect(component.createForm.get('brand')?.value).toBe('');
+
+      externalProductServiceMock.getByBarcode.mockReturnValue(
+        of({ status: ExternalProductLookupStatus.NotFound, barcode: '999' })
+      );
+      component.createForm.patchValue({ barcode: '999' });
+      component.lookupBarcode();
+      expect(component.barcodeLookupState).toBe('notFound');
+
+      externalProductServiceMock.getByBarcode.mockReturnValue(throwError(() => new Error('down')));
+      component.lookupBarcode();
+      expect(component.barcodeLookupState).toBe('error');
+    });
+  });
+
+  describe('Notas privadas (RF-14)', () => {
+    const itemWithNote: PantryItemDto = {
+      id: 'item-note-1',
+      productId: 'prod-1',
+      productName: 'Lentejas',
+      productBrand: 'Marolio',
+      quantity: 1,
+      unit: 'paquete',
+      expirationDate: null,
+      notes: 'Comprar mas',
+      status: PantryItemStatus.Active,
+    };
+
+    beforeEach(() => {
+      pantryServiceMock.getList.mockReturnValue(
+        of({
+          items: [itemWithNote, { ...itemWithNote, id: 'item-note-2', notes: null }],
+          totalCount: 2,
+        })
+      );
+      fixture = TestBed.createComponent(PantryComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    });
+
+    it('debe mostrar la nota solo en los items que la tienen', () => {
+      const compiled = fixture.nativeElement as HTMLElement;
+      const notes = compiled.querySelectorAll('[data-testid="item-notes"]');
+      expect(notes.length).toBe(1);
+      expect(notes[0].textContent).toContain('Comprar mas');
+    });
+
+    it('debe precargar la nota al editar y enviarla actualizada', () => {
+      pantryServiceMock.update.mockReturnValue(of({}));
+
+      component.openEdit(itemWithNote);
+      expect(component.editForm.get('notes')?.value).toBe('Comprar mas');
+
+      component.editForm.patchValue({ notes: '  Nota nueva  ' });
+      component.saveEdit();
+
+      expect(pantryServiceMock.update).toHaveBeenCalledWith(
+        'item-note-1',
+        expect.objectContaining({ notes: 'Nota nueva' }),
+        { skipHandleError: true }
+      );
+    });
+
+    it('debe permitir borrar la nota enviando null', () => {
+      pantryServiceMock.update.mockReturnValue(of({}));
+
+      component.openEdit(itemWithNote);
+      component.editForm.patchValue({ notes: '   ' });
+      component.saveEdit();
+
+      expect(pantryServiceMock.update).toHaveBeenCalledWith(
+        'item-note-1',
+        expect.objectContaining({ notes: null }),
+        { skipHandleError: true }
+      );
+    });
+
+    it('no debe invocar al servidor si la nota supera los 500 caracteres', () => {
+      component.openEdit(itemWithNote);
+      component.editForm.patchValue({ notes: 'a'.repeat(501) });
+      component.saveEdit();
+      fixture.detectChanges();
+
+      expect(component.editForm.get('notes')?.hasError('maxlength')).toBe(true);
+      expect(pantryServiceMock.update).not.toHaveBeenCalled();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="error-notes-maxlength"]')
+      ).not.toBeNull();
+    });
+  });});
