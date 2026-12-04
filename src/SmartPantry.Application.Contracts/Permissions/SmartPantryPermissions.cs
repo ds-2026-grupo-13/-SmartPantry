@@ -6,6 +6,5 @@ public static class SmartPantryPermissions
 
 
     
-    //Add your own permission names. Example:
-    //public const string MyPermission1 = GroupName + ".MyPermission1";
+    public const string Metrics = GroupName + ".Metrics";
 }

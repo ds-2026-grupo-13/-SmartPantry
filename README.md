@@ -19,7 +19,13 @@ Repositorio del Trabajo Práctico Integrador de Desarrollo de Software 2026.
 
 ## Cómo ejecutar
 
-1. Aplicar migraciones y cargar semillas iniciales:
+### Requisitos previos
+- [.NET 10.0+ SDK](https://dotnet.microsoft.com/download/dotnet)
+- [Node.js 20+](https://nodejs.org/) y `yarn`
+- Base de datos configurada en `ConnectionStrings:Default` (`src/SmartPantry.HttpApi.Host/appsettings.json` y `src/SmartPantry.DbMigrator/appsettings.json`)
+
+### Pasos de ejecución local
+1. Aplicar migraciones y cargar semillas iniciales (incluyendo el permiso `SmartPantry.Metrics` para el rol `admin`):
    ```bash
    cd src/SmartPantry.DbMigrator
    dotnet run
@@ -35,6 +41,99 @@ Repositorio del Trabajo Práctico Integrador de Desarrollo de Software 2026.
    yarn install
    yarn start
    ```
+
+### Pruebas automatizadas
+- **BackEnd (.NET / xUnit):**
+  ```bash
+  dotnet test SmartPantry.slnx
+  ```
+- **FrontEnd (Angular / Vitest):**
+  ```bash
+  cd angular
+  yarn test --watch=false
+  ```
+
+### Variables y parámetros de configuración relevantes
+| Archivo / Clave | Propósito |
+| :--- | :--- |
+| `src/SmartPantry.HttpApi.Host/appsettings.json` → `ConnectionStrings:Default` | Cadena de conexión a la base de datos principal. |
+| `src/SmartPantry.HttpApi.Host/appsettings.json` → `App:SelfUrl` / `App:AngularUrl` / `App:CorsOrigins` | URLs del host API, cliente Angular y orígenes CORS permitidos. |
+| `src/SmartPantry.HttpApi.Host/appsettings.json` → `AuthServer:Authority` | Emisor OpenIddict para autenticación OAuth2/OIDC. |
+| `SmartPantryHttpApiHostModule.ConfigureExternalProductCatalog` | Cliente HTTP hacia Open Food Facts (`https://world.openfoodfacts.org/api/v3/`, timeout 10s, `User-Agent` identificando a SmartPantry). |
+
+---
+
+## Cierre del TP Integrador — Métricas (HU-05), Perfil (RF-02), Aviso Ético (RN-01) y Privacidad (RN-05)
+
+### 1. Observabilidad y métricas de API externa (`HU-05` / `RN-05`)
+- Cada invocación a Open Food Facts desde `OpenFoodFactsProductCatalogClient` mide su duración con `Stopwatch` y registra un `ExternalApiMetricLog` mediante `IExternalApiMetricRecorder` en una unidad de trabajo independiente (`requiresNew: true`), de modo que un fallo de observabilidad nunca interrumpe la búsqueda del usuario.
+- **Privacidad (`RN-05`):** solo se persisten metadatos técnicos (`OccurredAtUtc`, `Provider`, `QueryType`, `DurationMs`, `Outcome`, `HttpStatusCode`, `ErrorCategory`). **Nunca** se almacenan tokens, credenciales ni el cuerpo completo de la respuesta externa.
+- **Acceso restringido (`HU-05`):** `IntegrationMetricsAppService` (`GET /api/app/integration-metrics/summary`) y la pantalla Angular `/admin/metrics` están protegidos con el permiso `SmartPantry.Metrics` (asignado al rol Administrador).
+
+### 2. Foto de perfil opcional (`RF-02`)
+- Se extendió la entidad `IdentityUser` de ABP mediante `SmartPantryModuleExtensionConfigurator` y `SmartPantryEfCoreEntityExtensionMappings` con la propiedad opcional `ProfilePhotoUrl` (máximo 512 caracteres).
+- `UserProfileAppService` (`GET /api/app/user-profile`, `PUT /api/app/user-profile/profile-photo`) valida que la URL ingresada sea HTTP/HTTPS válida (o vacía para eliminarla) y la pantalla `/profile` permite previsualizar, actualizar o quitar la foto.
+
+### 3. Aviso ético y origen de datos (`RN-01`)
+- El footer global (`angular/src/app/footer/footer.component.ts`) y el componente reutilizable `EthicalNoticeBannerComponent` muestran de forma permanente y localizada (`es` / `en`) que:
+  1. Los datos de productos provienen de **Open Food Facts** (fuente externa colaborativa).
+  2. Las preferencias y alertas son meramente informativas y **no equivalen a un diagnóstico ni a un consejo médico**.
+
+### 4. Diagrama de Dominio Final
+
+```mermaid
+classDiagram
+    class IdentityUser {
+        +Guid Id
+        +string UserName
+        +string Email
+        +string Name
+        +string Surname
+        +string? ProfilePhotoUrl
+    }
+
+    class Product {
+        +Guid Id
+        +string Name
+        +string Brand
+        +string Barcode
+    }
+
+    class PantryItem {
+        +Guid Id
+        +Guid OwnerId
+        +Guid ProductId
+        +DateTime? ExpirationDate
+        +PantryItemStatus Status
+        +decimal? Quantity
+        +string? Unit
+    }
+
+    class ExpirationWarning {
+        +Guid Id
+        +Guid PantryItemId
+        +ExpirationWarningType WarningType
+        +bool IsActive
+        +DateTime? ExpirationDate
+        +DateTime LastEvaluatedAt
+        +string Message
+    }
+
+    class ExternalApiMetricLog {
+        +Guid Id
+        +DateTime OccurredAtUtc
+        +string Provider
+        +ExternalApiQueryType QueryType
+        +long DurationMs
+        +ExternalApiCallOutcome Outcome
+        +int? HttpStatusCode
+        +string? ErrorCategory
+    }
+
+    IdentityUser "1" --> "0..*" PantryItem : owns (OwnerId)
+    Product "1" --> "0..*" PantryItem : referenced by (ProductId)
+    PantryItem "1" --> "0..*" ExpirationWarning : generates (PantryItemId)
+```
 
 ---
 
