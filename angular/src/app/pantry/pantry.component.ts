@@ -11,14 +11,41 @@ import {
 } from '@angular/forms';
 import { ListService, LocalizationPipe, PagedResultDto } from '@abp/ng.core';
 import { Confirmation, ConfirmationService } from '@abp/ng.theme.shared';
+import { ExternalProductLookupStatus, ExternalProductService } from '@proxy/external-products';
 import {
+  CreatePantryItemDto,
   PantryItemDto,
   PantryItemStatus,
   PantryService,
   UpdatePantryItemDto,
 } from '@proxy/pantry';
+import { ProductService } from '@proxy/products';
 import { EMPTY } from 'rxjs';
-import { catchError, finalize, tap } from 'rxjs/operators';
+import { catchError, finalize, switchMap, tap } from 'rxjs/operators';
+
+export const NOTES_MAX_LENGTH = 500;
+
+export type BarcodeLookupState = 'idle' | 'loading' | 'found' | 'notFound' | 'error';
+
+function toNullableText(value: unknown): string | null {
+  if (value === null || value === undefined) {
+    return null;
+  }
+  const text = String(value).trim();
+  return text.length > 0 ? text : null;
+}
+
+function toNullableNumber(value: unknown): number | null {
+  if (value === '' || value === null || value === undefined) {
+    return null;
+  }
+  return Number(value);
+}
+
+function toUtcDate(value: unknown): string | null {
+  const text = toNullableText(value);
+  return text ? `${text}T00:00:00Z` : null;
+}
 
 export function validExpirationDateValidator(control: AbstractControl): ValidationErrors | null {
   const value = control.value;
@@ -63,11 +90,14 @@ export function validExpirationDateValidator(control: AbstractControl): Validati
 export class PantryComponent implements OnInit {
   readonly list = inject(ListService);
   private readonly pantryService = inject(PantryService);
+  private readonly productService = inject(ProductService);
+  private readonly externalProductService = inject(ExternalProductService);
   private readonly confirmation = inject(ConfirmationService);
   private readonly fb = inject(FormBuilder);
   private readonly cdr = inject(ChangeDetectorRef);
 
   readonly PantryItemStatus = PantryItemStatus;
+  readonly notesMaxLength = NOTES_MAX_LENGTH;
 
   data: PagedResultDto<PantryItemDto> = { items: [], totalCount: 0 };
   isLoading = true;
@@ -81,6 +111,13 @@ export class PantryComponent implements OnInit {
   isSaving = false;
   editServerError = false;
 
+  // RF-08 + RF-10: guardar producto y agregarlo a la despensa
+  isCreating = false;
+  createForm: FormGroup;
+  isCreatingSaving = false;
+  createServerError = false;
+  barcodeLookupState: BarcodeLookupState = 'idle';
+
   get items(): PantryItemDto[] {
     return this.data.items ?? [];
   }
@@ -90,6 +127,17 @@ export class PantryComponent implements OnInit {
       quantity: [null, [Validators.min(0)]],
       unit: ['', [Validators.maxLength(32)]],
       expirationDate: ['', [validExpirationDateValidator]],
+      notes: ['', [Validators.maxLength(NOTES_MAX_LENGTH)]],
+    });
+
+    this.createForm = this.fb.group({
+      barcode: ['', [Validators.required, Validators.maxLength(50), Validators.pattern(/\S/)]],
+      name: ['', [Validators.required, Validators.maxLength(128), Validators.pattern(/\S/)]],
+      brand: ['', [Validators.required, Validators.maxLength(64), Validators.pattern(/\S/)]],
+      quantity: [null, [Validators.min(0)]],
+      unit: ['', [Validators.maxLength(32)]],
+      expirationDate: ['', [validExpirationDateValidator]],
+      notes: ['', [Validators.maxLength(NOTES_MAX_LENGTH)]],
     });
   }
 
@@ -148,6 +196,7 @@ export class PantryComponent implements OnInit {
       quantity: item.quantity ?? null,
       unit: item.unit ?? '',
       expirationDate: formattedDate,
+      notes: item.notes ?? '',
     });
   }
 
@@ -172,15 +221,10 @@ export class PantryComponent implements OnInit {
 
     const raw = this.editForm.getRawValue();
     const dto: UpdatePantryItemDto = {
-      quantity:
-        raw.quantity === '' || raw.quantity === null || raw.quantity === undefined
-          ? null
-          : Number(raw.quantity),
-      unit: raw.unit && String(raw.unit).trim().length > 0 ? String(raw.unit).trim() : null,
-      expirationDate:
-        raw.expirationDate && String(raw.expirationDate).trim().length > 0
-          ? `${String(raw.expirationDate).trim()}T00:00:00Z`
-          : null,
+      quantity: toNullableNumber(raw.quantity),
+      unit: toNullableText(raw.unit),
+      expirationDate: toUtcDate(raw.expirationDate),
+      notes: toNullableText(raw.notes),
     };
 
     this.isSaving = true;
@@ -202,6 +246,128 @@ export class PantryComponent implements OnInit {
         },
         error: () => {
           this.editServerError = true;
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
+  openCreate(): void {
+    this.isCreating = true;
+    this.isCreatingSaving = false;
+    this.createServerError = false;
+    this.barcodeLookupState = 'idle';
+    this.createForm.reset({
+      barcode: '',
+      name: '',
+      brand: '',
+      quantity: null,
+      unit: '',
+      expirationDate: '',
+      notes: '',
+    });
+  }
+
+  cancelCreate(): void {
+    if (this.isCreatingSaving) {
+      return;
+    }
+    this.isCreating = false;
+    this.createServerError = false;
+    this.barcodeLookupState = 'idle';
+    this.createForm.reset();
+  }
+
+  /** Consulta opcional al catálogo externo para precargar nombre y marca (sin inventar datos). */
+  lookupBarcode(): void {
+    const barcodeControl = this.createForm.get('barcode');
+    const barcode = toNullableText(barcodeControl?.value);
+    if (!barcode) {
+      barcodeControl?.markAsTouched();
+      return;
+    }
+
+    this.barcodeLookupState = 'loading';
+    this.externalProductService
+      .getByBarcode({ barcode }, { skipHandleError: true })
+      .pipe(
+        finalize(() => {
+          this.cdr.markForCheck();
+        })
+      )
+      .subscribe({
+        next: result => {
+          if (result?.status === ExternalProductLookupStatus.Found) {
+            this.barcodeLookupState = 'found';
+            const patch: Record<string, string> = {};
+            if (result.name) {
+              patch['name'] = result.name;
+            }
+            if (result.brand) {
+              patch['brand'] = result.brand;
+            }
+            this.createForm.patchValue(patch);
+          } else if (result?.status === ExternalProductLookupStatus.NotFound) {
+            this.barcodeLookupState = 'notFound';
+          } else {
+            this.barcodeLookupState = 'error';
+          }
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          this.barcodeLookupState = 'error';
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
+  /**
+   * RF-08 + RF-10: guarda el producto en la base interna (el backend reutiliza el existente si el
+   * código de barras ya está registrado) y lo agrega a la despensa del usuario.
+   */
+  saveCreate(): void {
+    this.createForm.markAllAsTouched();
+    if (this.createForm.invalid || this.isCreatingSaving) {
+      return;
+    }
+
+    const raw = this.createForm.getRawValue();
+    this.isCreatingSaving = true;
+    this.createServerError = false;
+
+    this.productService
+      .create(
+        {
+          barcode: String(raw.barcode).trim(),
+          name: String(raw.name).trim(),
+          brand: String(raw.brand).trim(),
+        },
+        { skipHandleError: true }
+      )
+      .pipe(
+        switchMap(product => {
+          const dto: CreatePantryItemDto = {
+            productId: product.id as string,
+            quantity: toNullableNumber(raw.quantity),
+            unit: toNullableText(raw.unit),
+            expirationDate: toUtcDate(raw.expirationDate),
+            notes: toNullableText(raw.notes),
+          };
+          return this.pantryService.create(dto, { skipHandleError: true });
+        }),
+        finalize(() => {
+          this.isCreatingSaving = false;
+          this.cdr.markForCheck();
+        })
+      )
+      .subscribe({
+        next: () => {
+          this.isCreating = false;
+          this.barcodeLookupState = 'idle';
+          this.createForm.reset();
+          this.list.get();
+        },
+        error: () => {
+          this.createServerError = true;
           this.cdr.markForCheck();
         },
       });
