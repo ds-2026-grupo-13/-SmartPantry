@@ -13,6 +13,11 @@ public enum ExternalProductLookupStatus
     RateLimited = 2,
 
     /// <summary>El proveedor no respondió correctamente (caído, demora excesiva, error 5xx o respuesta ilegible).</summary>
-    ProviderUnavailable = 3
-}
+    ProviderUnavailable = 3,
 
+    /// <summary>
+    /// La búsqueda por texto no encontró ningún producto coincidente (RF-06).
+    /// Es un resultado válido y no un error: el proveedor respondió correctamente.
+    /// </summary>
+    EmptyResults = 4
+}

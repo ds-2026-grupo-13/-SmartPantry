@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace SmartPantry.ExternalProducts;
 
 /// <summary>
@@ -18,5 +20,22 @@ public class ExternalProductLookupResultDto
     public string? Brand { get; set; }
     public string? Quantity { get; set; }
     public string? ImageUrl { get; set; }
-}
 
+    // ---- RF-07: ficha de detalle ----
+    // Igual que en los campos anteriores: si el proveedor no los informa quedan vacíos o en null.
+
+    /// <summary>Categorías del producto, sin el prefijo de idioma de la taxonomía.</summary>
+    public IReadOnlyList<string> Categories { get; set; } = new List<string>();
+
+    /// <summary>Lista de ingredientes tal como la informó el proveedor.</summary>
+    public string? IngredientsText { get; set; }
+
+    /// <summary>Alérgenos detectados, sin el prefijo de idioma de la taxonomía.</summary>
+    public IReadOnlyList<string> Allergens { get; set; } = new List<string>();
+
+    /// <summary>Letra del Nutri-Score entre A y E, o null si el proveedor no lo informa.</summary>
+    public string? NutriScore { get; set; }
+
+    /// <summary>Grupo NOVA entre 1 y 4, o null si el proveedor no lo informa.</summary>
+    public int? NovaGroup { get; set; }
+}
