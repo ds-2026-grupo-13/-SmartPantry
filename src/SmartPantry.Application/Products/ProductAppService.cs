@@ -95,7 +95,8 @@ public class ProductAppService :
         var duplicate = await _productRepository.FindAsync(p => p.Barcode == product.Barcode && p.Id != product.Id);
         if (duplicate != null)
         {
-            throw new UserFriendlyException("Ya existe un producto con ese código de barras.");
+            throw new BusinessException(SmartPantryDomainErrorCodes.DuplicateProductBarcode)
+                .WithData("Barcode", product.Barcode);
         }
 
         product.SetDetails(

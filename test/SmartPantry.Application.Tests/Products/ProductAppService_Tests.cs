@@ -6,6 +6,7 @@ using Shouldly;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
 using Volo.Abp.Domain.Entities;
+using Volo.Abp.Validation;
 using Xunit;
 
 namespace SmartPantry.Products;
@@ -58,9 +59,46 @@ public class ProductAppService_Tests : SmartPantryApplicationTestBase<SmartPantr
             Barcode = "7790001234567"
         };
 
-        await Assert.ThrowsAsync<ArgumentException>(async () =>
+        await Assert.ThrowsAsync<AbpValidationException>(async () =>
         {
             await _productAppService.CreateAsync(input);
+        });
+    }
+
+    [Fact]
+    public async Task Should_Reject_Invalid_Allergens_And_Whitespace_Fields_With_ValidationException()
+    {
+        // Alérgeno con coma o mayor a 64 caracteres debe rechazarse con AbpValidationException (HTTP 400)
+        await Assert.ThrowsAsync<AbpValidationException>(async () =>
+        {
+            await _productAppService.CreateAsync(new CreateProductDto
+            {
+                Name = "Galletitas",
+                Brand = "Arcor",
+                Barcode = "7790100000099",
+                Allergens = new List<string> { "leche,soja" }
+            });
+        });
+
+        await Assert.ThrowsAsync<AbpValidationException>(async () =>
+        {
+            await _productAppService.CreateAsync(new CreateProductDto
+            {
+                Name = "Galletitas",
+                Brand = "Arcor",
+                Barcode = "7790100000099",
+                Allergens = new List<string> { new string('a', ProductConsts.MaxAllergenLength + 1) }
+            });
+        });
+
+        await Assert.ThrowsAsync<AbpValidationException>(async () =>
+        {
+            await _productAppService.CreateAsync(new CreateProductDto
+            {
+                Name = "   ",
+                Brand = "Arcor",
+                Barcode = "7790100000099"
+            });
         });
     }
 
@@ -212,7 +250,7 @@ public class ProductAppService_Tests : SmartPantryApplicationTestBase<SmartPantr
             Barcode = "7790100000055"
         });
 
-        await Assert.ThrowsAsync<UserFriendlyException>(async () =>
+        var ex = await Assert.ThrowsAsync<BusinessException>(async () =>
         {
             await _productAppService.UpdateAsync(other.Id, new UpdateProductDto
             {
@@ -221,5 +259,7 @@ public class ProductAppService_Tests : SmartPantryApplicationTestBase<SmartPantr
                 Barcode = "7790100000044"
             });
         });
+
+        ex.Code.ShouldBe(SmartPantryDomainErrorCodes.DuplicateProductBarcode);
     }
 }

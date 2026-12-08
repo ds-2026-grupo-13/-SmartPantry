@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace SmartPantry.Products;
 
-public class UpdateProductDto
+public class UpdateProductDto : IValidatableObject
 {
     [Required]
     [StringLength(ProductConsts.MaxNameLength)]
@@ -33,4 +33,9 @@ public class UpdateProductDto
 
     [Range(ProductConsts.MinNovaGroup, ProductConsts.MaxNovaGroup)]
     public int? NovaGroup { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        return CreateProductDto.ValidateProductFields(Name, Brand, Barcode, Allergens);
+    }
 }

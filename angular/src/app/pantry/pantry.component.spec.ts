@@ -417,6 +417,100 @@ describe('PantryComponent', () => {
       component.lookupBarcode();
       expect(component.barcodeLookupState).toBe('error');
     });
+
+    it('debe persistir los metadatos del catalogo externo al guardar tras lookupBarcode (RF-08)', () => {
+      createComponentWithEmptyList();
+      externalProductServiceMock.getByBarcode.mockReturnValue(
+        of({
+          status: ExternalProductLookupStatus.Found,
+          barcode: '3017620422003',
+          name: 'Nutella',
+          brand: 'Ferrero',
+          categories: ['Breakfasts', 'Spreads'],
+          ingredientsText: 'Azucar, aceite de palma, avellanas',
+          allergens: ['milk', 'nuts'],
+          imageUrl: 'https://images.openfoodfacts.org/nutella.jpg',
+          nutriScore: 'e',
+          novaGroup: 4,
+        })
+      );
+      productServiceMock.create.mockReturnValue(of({ id: 'prod-nutella' }));
+      pantryServiceMock.create.mockReturnValue(of({ id: 'item-nutella' }));
+
+      component.openCreate();
+      component.createForm.patchValue({ barcode: '3017620422003' });
+      component.lookupBarcode();
+      component.saveCreate();
+
+      expect(productServiceMock.create).toHaveBeenCalledWith(
+        {
+          barcode: '3017620422003',
+          name: 'Nutella',
+          brand: 'Ferrero',
+          categories: 'Breakfasts, Spreads',
+          ingredientsText: 'Azucar, aceite de palma, avellanas',
+          allergens: ['milk', 'nuts'],
+          imageUrl: 'https://images.openfoodfacts.org/nutella.jpg',
+          nutriScore: 'E',
+          novaGroup: 4,
+        },
+        { skipHandleError: true }
+      );
+    });
+
+    it('no debe llamar a pantryService.create si el producto devuelto no trae id', () => {
+      const compiled = createComponentWithEmptyList();
+      productServiceMock.create.mockReturnValue(of({ name: 'Sin ID' }));
+
+      component.openCreate();
+      component.createForm.patchValue({ barcode: '7790001', name: 'Agua', brand: 'Villavicencio' });
+      component.saveCreate();
+      fixture.detectChanges();
+
+      expect(pantryServiceMock.create).not.toHaveBeenCalled();
+      expect(component.createServerError).toBe(true);
+      expect(compiled.querySelector('[data-testid="create-server-error"]')).not.toBeNull();
+    });
+
+    it('al reintentar con el mismo codigo tras fallo al crear el item, reutiliza el mismo productId sin crear items duplicados (RN-04)', () => {
+      createComponentWithEmptyList();
+      // El backend devuelve el mismo producto existente para el mismo codigo de barras
+      productServiceMock.create.mockReturnValue(
+        of({ id: 'prod-reutilizado', barcode: '7790895000997', name: 'Coca-Cola', brand: 'Coca-Cola' })
+      );
+      pantryServiceMock.create
+        .mockReturnValueOnce(throwError(() => new Error('temporary failure')))
+        .mockReturnValueOnce(of({ id: 'item-ok', productId: 'prod-reutilizado' }));
+
+      component.openCreate();
+      component.createForm.patchValue({
+        barcode: '7790895000997',
+        name: 'Coca-Cola',
+        brand: 'Coca-Cola',
+        quantity: 1,
+      });
+
+      // Primer intento: falla el paso 2, el modal sigue abierto para reintentar
+      component.saveCreate();
+      expect(component.createServerError).toBe(true);
+      expect(component.isCreating).toBe(true);
+
+      // Reintento: vuelve a recibir 'prod-reutilizado' y completa el alta con un unico item exitoso
+      component.saveCreate();
+      expect(productServiceMock.create).toHaveBeenCalledTimes(2);
+      expect(pantryServiceMock.create).toHaveBeenCalledTimes(2);
+      expect(pantryServiceMock.create).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ productId: 'prod-reutilizado' }),
+        { skipHandleError: true }
+      );
+      expect(pantryServiceMock.create).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ productId: 'prod-reutilizado' }),
+        { skipHandleError: true }
+      );
+      expect(component.isCreating).toBe(false);
+    });
   });
 
   describe('Notas privadas (RF-14)', () => {

@@ -11,7 +11,11 @@ import {
 } from '@angular/forms';
 import { ListService, LocalizationPipe, PagedResultDto } from '@abp/ng.core';
 import { Confirmation, ConfirmationService } from '@abp/ng.theme.shared';
-import { ExternalProductLookupStatus, ExternalProductService } from '@proxy/external-products';
+import {
+  ExternalProductLookupResultDto,
+  ExternalProductLookupStatus,
+  ExternalProductService,
+} from '@proxy/external-products';
 import {
   CreatePantryItemDto,
   PantryItemDto,
@@ -19,8 +23,8 @@ import {
   PantryService,
   UpdatePantryItemDto,
 } from '@proxy/pantry';
-import { ProductService } from '@proxy/products';
-import { EMPTY } from 'rxjs';
+import { CreateProductDto, ProductService } from '@proxy/products';
+import { EMPTY, throwError } from 'rxjs';
 import { catchError, finalize, switchMap, tap } from 'rxjs/operators';
 
 export const NOTES_MAX_LENGTH = 500;
@@ -45,6 +49,59 @@ function toNullableNumber(value: unknown): number | null {
 function toUtcDate(value: unknown): string | null {
   const text = toNullableText(value);
   return text ? `${text}T00:00:00Z` : null;
+}
+
+function buildCreateProductDto(
+  barcode: string,
+  name: string,
+  brand: string,
+  external: ExternalProductLookupResultDto | null
+): CreateProductDto {
+  if (!external) {
+    return { barcode, name, brand };
+  }
+
+  const categories =
+    external.categories && external.categories.length > 0
+      ? external.categories
+          .map(c => c.trim())
+          .filter(c => c.length > 0)
+          .join(', ')
+          .slice(0, 512) || null
+      : null;
+
+  const ingredientsText = toNullableText(external.ingredientsText)?.slice(0, 4000) ?? null;
+
+  const allergens =
+    external.allergens && external.allergens.length > 0
+      ? external.allergens
+          .map(a => a.trim())
+          .filter(a => a.length > 0 && a.length <= 64 && !a.includes(','))
+      : [];
+
+  const rawImageUrl = toNullableText(external.imageUrl);
+  const imageUrl = rawImageUrl && rawImageUrl.length <= 1024 ? rawImageUrl : null;
+
+  const rawNutriScore = toNullableText(external.nutriScore);
+  const nutriScore =
+    rawNutriScore && /^[A-Ea-e]$/.test(rawNutriScore) ? rawNutriScore.toUpperCase() : null;
+
+  const novaGroup =
+    typeof external.novaGroup === 'number' && external.novaGroup >= 1 && external.novaGroup <= 4
+      ? external.novaGroup
+      : null;
+
+  return {
+    barcode,
+    name,
+    brand,
+    categories,
+    ingredientsText,
+    allergens: allergens.length > 0 ? allergens : null,
+    imageUrl,
+    nutriScore,
+    novaGroup,
+  };
 }
 
 export function validExpirationDateValidator(control: AbstractControl): ValidationErrors | null {
@@ -117,6 +174,7 @@ export class PantryComponent implements OnInit {
   isCreatingSaving = false;
   createServerError = false;
   barcodeLookupState: BarcodeLookupState = 'idle';
+  private lookedUpExternal: { barcode: string; data: ExternalProductLookupResultDto } | null = null;
 
   get items(): PantryItemDto[] {
     return this.data.items ?? [];
@@ -256,6 +314,7 @@ export class PantryComponent implements OnInit {
     this.isCreatingSaving = false;
     this.createServerError = false;
     this.barcodeLookupState = 'idle';
+    this.lookedUpExternal = null;
     this.createForm.reset({
       barcode: '',
       name: '',
@@ -274,6 +333,7 @@ export class PantryComponent implements OnInit {
     this.isCreating = false;
     this.createServerError = false;
     this.barcodeLookupState = 'idle';
+    this.lookedUpExternal = null;
     this.createForm.reset();
   }
 
@@ -287,6 +347,7 @@ export class PantryComponent implements OnInit {
     }
 
     this.barcodeLookupState = 'loading';
+    this.lookedUpExternal = null;
     this.externalProductService
       .getByBarcode({ barcode }, { skipHandleError: true })
       .pipe(
@@ -298,6 +359,7 @@ export class PantryComponent implements OnInit {
         next: result => {
           if (result?.status === ExternalProductLookupStatus.Found) {
             this.barcodeLookupState = 'found';
+            this.lookedUpExternal = { barcode, data: result };
             const patch: Record<string, string> = {};
             if (result.name) {
               patch['name'] = result.name;
@@ -315,6 +377,7 @@ export class PantryComponent implements OnInit {
         },
         error: () => {
           this.barcodeLookupState = 'error';
+          this.lookedUpExternal = null;
           this.cdr.markForCheck();
         },
       });
@@ -331,22 +394,27 @@ export class PantryComponent implements OnInit {
     }
 
     const raw = this.createForm.getRawValue();
+    const barcode = String(raw.barcode).trim();
+    const name = String(raw.name).trim();
+    const brand = String(raw.brand).trim();
+    const externalForBarcode =
+      this.lookedUpExternal && this.lookedUpExternal.barcode === barcode
+        ? this.lookedUpExternal.data
+        : null;
+    const productDto = buildCreateProductDto(barcode, name, brand, externalForBarcode);
+
     this.isCreatingSaving = true;
     this.createServerError = false;
 
     this.productService
-      .create(
-        {
-          barcode: String(raw.barcode).trim(),
-          name: String(raw.name).trim(),
-          brand: String(raw.brand).trim(),
-        },
-        { skipHandleError: true }
-      )
+      .create(productDto, { skipHandleError: true })
       .pipe(
         switchMap(product => {
+          if (!product?.id) {
+            return throwError(() => new Error('Product id was not returned.'));
+          }
           const dto: CreatePantryItemDto = {
-            productId: product.id as string,
+            productId: product.id,
             quantity: toNullableNumber(raw.quantity),
             unit: toNullableText(raw.unit),
             expirationDate: toUtcDate(raw.expirationDate),
@@ -363,6 +431,7 @@ export class PantryComponent implements OnInit {
         next: () => {
           this.isCreating = false;
           this.barcodeLookupState = 'idle';
+          this.lookedUpExternal = null;
           this.createForm.reset();
           this.list.get();
         },

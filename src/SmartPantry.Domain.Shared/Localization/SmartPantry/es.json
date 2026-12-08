@@ -93,6 +93,7 @@
     "Pantry:Validation:NameRequired": "Ingresá el nombre del producto.",
     "Pantry:Validation:BrandRequired": "Ingresá la marca del producto.",
     "Pantry:Validation:NotesMaxLength": "La nota no puede superar los 500 caracteres.",
+    "SmartPantry:DuplicateProductBarcode": "Ya existe un producto registrado con el código de barras '{Barcode}'.",
     "Menu:ProductSearch": "Buscar productos",
     "ProductSearch:Title": "Catálogo de productos",
     "ProductSearch:Subtitle": "Buscá productos en el catálogo externo por código de barras o texto libre y consultá su información nutricional y de alérgenos.",

@@ -1,9 +1,9 @@
 import type { EntityDto } from '@abp/ng.core';
 
 export interface CreateProductDto {
-  name?: string;
-  brand?: string;
-  barcode?: string;
+  name: string;
+  brand: string;
+  barcode: string;
   categories?: string | null;
   ingredientsText?: string | null;
   allergens?: string[] | null;

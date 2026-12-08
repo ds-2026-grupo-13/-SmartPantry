@@ -60,6 +60,7 @@
     "Pantry:Validation:NameRequired": "Enter the product name.",
     "Pantry:Validation:BrandRequired": "Enter the product brand.",
     "Pantry:Validation:NotesMaxLength": "The note cannot exceed 500 characters.",
+    "SmartPantry:DuplicateProductBarcode": "A product with barcode '{Barcode}' already exists.",
     "Menu:ProductSearch": "Search products",
     "ProductSearch:Title": "Product catalog",
     "ProductSearch:Subtitle": "Search products in the external catalog by barcode or free text and check nutritional and allergen information.",
