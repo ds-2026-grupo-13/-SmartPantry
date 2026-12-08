@@ -189,6 +189,66 @@ describe('ProductSearchComponent', () => {
     expect(compiled.querySelector('[data-testid="search-results"]')).toBeNull();
   });
 
+  it('no debe mostrar el vacío ni estados al cambiar a modo texto sin haber buscado', () => {
+    component.switchMode('text');
+    fixture.detectChanges();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(component.mode).toBe('text');
+    expect(component.searchStatus).toBeNull();
+    expect(compiled.querySelector('[data-testid="search-empty"]')).toBeNull();
+    expect(compiled.querySelector('[data-testid="search-status"]')).toBeNull();
+    expect(compiled.querySelector('[data-testid="search-results"]')).toBeNull();
+    expect(externalProductServiceMock.getByText).not.toHaveBeenCalled();
+  });
+
+  /** Ejecuta una búsqueda por texto cuya respuesta del backend tiene el estado indicado (RF-09). */
+  function searchTextWithStatus(status: ExternalProductLookupStatus): void {
+    component.switchMode('text');
+    component.query = 'nutella';
+
+    externalProductServiceMock.getByText.mockReturnValue(
+      of({
+        status,
+        text: 'nutella',
+        page: 1,
+        pageSize: 10,
+        pageCount: 0,
+        totalCount: 0,
+        items: [],
+      })
+    );
+
+    component.search();
+    fixture.detectChanges();
+  }
+
+  it('debe mostrar el mensaje del proveedor cuando no está disponible y no el vacío (RF-09)', () => {
+    searchTextWithStatus(ExternalProductLookupStatus.ProviderUnavailable);
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(component.searchStatus).toBe(ExternalProductLookupStatus.ProviderUnavailable);
+    expect(compiled.querySelector('[data-testid="search-status"]')).not.toBeNull();
+    expect(compiled.querySelector('[data-testid="search-empty"]')).toBeNull();
+    expect(compiled.querySelector('[data-testid="search-results"]')).toBeNull();
+    expect(compiled.textContent).toContain(
+      component.statusMessageKey(ExternalProductLookupStatus.ProviderUnavailable)
+    );
+  });
+
+  it('debe mostrar el mensaje de límite de consultas y no el vacío (RF-09)', () => {
+    searchTextWithStatus(ExternalProductLookupStatus.RateLimited);
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(component.searchStatus).toBe(ExternalProductLookupStatus.RateLimited);
+    expect(compiled.querySelector('[data-testid="search-status"]')).not.toBeNull();
+    expect(compiled.querySelector('[data-testid="search-empty"]')).toBeNull();
+    expect(compiled.querySelector('[data-testid="search-results"]')).toBeNull();
+    expect(compiled.textContent).toContain(
+      component.statusMessageKey(ExternalProductLookupStatus.RateLimited)
+    );
+  });
+
   it('debe abrir la ficha de detalle (RF-07) e indicar textos de datos faltantes sin inventar (RF-09)', () => {
     component.switchMode('text');
     component.query = 'nutella';

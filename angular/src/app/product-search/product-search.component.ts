@@ -47,6 +47,13 @@ export class ProductSearchComponent {
   totalCount = 0;
   pageCount = 0;
 
+  /**
+   * Estado devuelto por la última búsqueda por texto (RF-09).
+   * `null` significa que todavía no se buscó en este modo, por lo que la vista
+   * no debe mostrar ni resultados vacíos ni mensajes de estado.
+   */
+  searchStatus: ExternalProductLookupStatus | null = null;
+
   /** Ficha de detalle visible (RF-07). */
   detail: ExternalProductLookupResultDto | null = null;
 
@@ -162,6 +169,7 @@ export class ProductSearchComponent {
     this.items = [];
     this.totalCount = 0;
     this.pageCount = 0;
+    this.searchStatus = null;
     this.detail = null;
   }
 
@@ -206,6 +214,9 @@ export class ProductSearchComponent {
       .getByText({ text, page: this.page, pageSize: this.pageSize }, { skipHandleError: true })
       .pipe(
         tap(result => {
+          // RF-09: se conserva el estado del proveedor (RateLimited, ProviderUnavailable,
+          // EmptyResults, Found, ...) para que la vista muestre el mensaje correcto.
+          this.searchStatus = result?.status ?? null;
           this.items = result?.items ?? [];
           this.totalCount = result?.totalCount ?? 0;
           this.pageCount = result?.pageCount ?? 0;
@@ -218,6 +229,7 @@ export class ProductSearchComponent {
           this.items = [];
           this.totalCount = 0;
           this.pageCount = 0;
+          this.searchStatus = null;
           this.cdr.markForCheck();
           return EMPTY;
         }),

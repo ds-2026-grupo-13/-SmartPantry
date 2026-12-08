@@ -93,8 +93,23 @@
         </div>
       }
 
-      <!-- 4. BÃºsqueda por texto sin coincidencias -->
-      @if (!isLoading && !hasError && mode === 'text' && pageCount === 0 && items.length === 0) {
+      <!-- 3b. Estado del proveedor en modo texto: limite de consultas o proveedor no disponible (RF-09) -->
+      @if (
+        !isLoading &&
+        !hasError &&
+        mode === 'text' &&
+        searchStatus !== null &&
+        searchStatus !== ExternalProductLookupStatus.Found &&
+        searchStatus !== ExternalProductLookupStatus.EmptyResults
+      ) {
+        <div class="alert alert-info d-flex align-items-center" role="alert" data-testid="search-status">
+          <i class="fas fa-info-circle me-2"></i>
+          <span>{{ statusMessageKey(searchStatus) | abpLocalization }}</span>
+        </div>
+      }
+
+      <!-- 4. Busqueda por texto sin coincidencias (solo cuando el proveedor indico que no hay resultados) -->
+      @if (!isLoading && !hasError && mode === 'text' && searchStatus === ExternalProductLookupStatus.EmptyResults) {
         <div class="text-center py-5 border rounded" data-testid="search-empty">
           <i class="fas fa-search fa-2x text-muted mb-3"></i>
           <p class="mb-0">{{ '::ProductSearch:Status:EmptyResults' | abpLocalization }}</p>
