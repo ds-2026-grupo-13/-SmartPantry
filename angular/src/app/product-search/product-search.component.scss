@@ -1,0 +1,47 @@
+.product-search-page {
+  .card-header {
+    background-color: #f8f9fa;
+  }
+
+  // Badge del Nutri-Score con la escala de colores oficial.
+  .nutriscore-badge {
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 0.35em 0.7em;
+
+    &[data-grade='A'] {
+      background-color: #038141;
+      color: #fff;
+    }
+
+    &[data-grade='B'] {
+      background-color: #85bb2f;
+      color: #fff;
+    }
+
+    &[data-grade='C'] {
+      background-color: #fecb02;
+      color: #111;
+    }
+
+    &[data-grade='D'] {
+      background-color: #ee8100;
+      color: #fff;
+    }
+
+    &[data-grade='E'] {
+      background-color: #e63e11;
+      color: #fff;
+    }
+  }
+
+  // Los datos que el proveedor no informa se muestran atenuados pero legibles (RF-09).
+  dd.text-muted,
+  .text-muted {
+    font-style: italic;
+  }
+
+  .list-group-item {
+    cursor: pointer;
+  }
+}

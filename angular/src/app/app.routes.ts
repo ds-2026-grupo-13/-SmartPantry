@@ -13,6 +13,12 @@ export const APP_ROUTES: Routes = [
     loadComponent: () => import('./pantry/pantry.component').then(c => c.PantryComponent),
   },
   {
+    path: 'product-search',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./product-search/product-search.component').then(c => c.ProductSearchComponent),
+  },
+  {
     path: 'account',
     loadChildren: () => import('@abp/ng.account').then(c => c.createRoutes()),
   },
