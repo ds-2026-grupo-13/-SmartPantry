@@ -30,6 +30,17 @@ export const APP_ROUTES: Routes = [
       import('./product-search/product-search.component').then(c => c.ProductSearchComponent),
   },
   {
+    path: 'profile',
+    canActivate: [authGuard],
+    loadComponent: () => import('./profile/profile.component').then(c => c.ProfileComponent),
+  },
+  {
+    path: 'admin/metrics',
+    canActivate: [authGuard, permissionGuard],
+    data: { requiredPolicy: 'SmartPantry.Metrics' },
+    loadComponent: () => import('./admin-metrics/admin-metrics.component').then(c => c.AdminMetricsComponent),
+  },
+  {
     path: 'account',
     loadChildren: () => import('@abp/ng.account').then(c => c.createRoutes()),
   },

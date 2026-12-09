@@ -7,10 +7,12 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
+using SmartPantry.Metrics;
 using SmartPantry.Pantry;
 using SmartPantry.Products;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.Identity;
 using Volo.Abp.Modularity;
 using Volo.Abp.OpenIddict.Applications;
 using Volo.Abp.PermissionManagement;
@@ -212,6 +214,68 @@ public class SmartPantryApplicationTestModule : AbpModule
             });
 
         context.Services.AddSingleton<IRepository<UserDietaryPreference, Guid>>(preferenceRepo);
+
+        // Repositorio en memoria para ExternalApiMetricLog
+        var metricLogs = new ConcurrentDictionary<Guid, ExternalApiMetricLog>();
+        var metricRepo = Substitute.For<IRepository<ExternalApiMetricLog, Guid>>();
+
+        metricRepo.InsertAsync(Arg.Any<ExternalApiMetricLog>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var log = ci.ArgAt<ExternalApiMetricLog>(0);
+                metricLogs[log.Id] = log;
+                return Task.FromResult(log);
+            });
+
+        metricRepo.GetListAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(_ => Task.FromResult(metricLogs.Values.ToList()));
+
+        metricRepo.GetListAsync(Arg.Any<Expression<Func<ExternalApiMetricLog, bool>>>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var predicate = ci.ArgAt<Expression<Func<ExternalApiMetricLog, bool>>>(0).Compile();
+                return Task.FromResult(metricLogs.Values.Where(predicate).ToList());
+            });
+
+        metricRepo.DeleteAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var id = ci.ArgAt<Guid>(0);
+                metricLogs.TryRemove(id, out _);
+                return Task.CompletedTask;
+            });
+
+        context.Services.AddSingleton<IRepository<ExternalApiMetricLog, Guid>>(metricRepo);
+
+        // Repositorio en memoria para IdentityUser (pruebas de RF-02 perfil)
+        var users = new ConcurrentDictionary<Guid, IdentityUser>();
+        var defaultUserId = Guid.Parse("2e701e62-0953-4dd3-910b-dc6cc93ccb0d");
+        var defaultUser = new IdentityUser(defaultUserId, "admin", "admin@abp.io");
+        defaultUser.Name = "Admin";
+        defaultUser.Surname = "SmartPantry";
+        users[defaultUser.Id] = defaultUser;
+
+        var userRepo = Substitute.For<IIdentityUserRepository>();
+        userRepo.GetAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var id = ci.ArgAt<Guid>(0);
+                if (!users.TryGetValue(id, out var user))
+                {
+                    throw new EntityNotFoundException(typeof(IdentityUser), id);
+                }
+                return Task.FromResult(user);
+            });
+
+        userRepo.UpdateAsync(Arg.Any<IdentityUser>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(ci =>
+            {
+                var user = ci.ArgAt<IdentityUser>(0);
+                users[user.Id] = user;
+                return Task.FromResult(user);
+            });
+
+        context.Services.AddSingleton<IIdentityUserRepository>(userRepo);
         // Mocks para evitar dependencias de AuditLogging durante las pruebas
         context.Services.AddSingleton(Substitute.For<Volo.Abp.AuditLogging.IAuditLogRepository>());
         context.Services.AddSingleton(Substitute.For<Volo.Abp.AuditLogging.IAuditLogInfoToAuditLogConverter>());

@@ -45,5 +45,20 @@ function configureRoutes() {
       order: 5,
       layout: eLayoutType.application,
     },
+    {
+      path: '/profile',
+      name: '::Menu:MyProfile',
+      iconClass: 'fas fa-user-circle',
+      order: 6,
+      layout: eLayoutType.application,
+    },
+    {
+      path: '/admin/metrics',
+      name: '::Menu:IntegrationMetrics',
+      iconClass: 'fas fa-chart-line',
+      order: 100,
+      layout: eLayoutType.application,
+      requiredPolicy: 'SmartPantry.Metrics',
+    },
   ]);
 }

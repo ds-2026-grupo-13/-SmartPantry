@@ -20,6 +20,7 @@ using Volo.Abp.TenantManagement;
 using Volo.Abp.TenantManagement.EntityFrameworkCore;
 using SmartPantry.Products; //Se agrega para que el DbContext pueda reconocer la entidad Product
 using SmartPantry.Pantry;
+using SmartPantry.Metrics;
 using SmartPantry.Preferences;
 
 namespace SmartPantry.EntityFrameworkCore;
@@ -60,6 +61,7 @@ public class SmartPantryDbContext :
     public DbSet<Product> Products { get; set; } //Se agrega el DbSet para la entidad Product, se agrega la tabla Products en la base de datos
     public DbSet<PantryItem> PantryItems { get; set; }
     public DbSet<ExpirationWarning> ExpirationWarnings { get; set; }
+    public DbSet<ExternalApiMetricLog> ExternalApiMetricLogs { get; set; }
     public DbSet<UserDietaryPreference> UserDietaryPreferences { get; set; }
     // Tenant Management
     public DbSet<Tenant> Tenants { get; set; }
@@ -147,6 +149,23 @@ public class SmartPantryDbContext :
             // Requisito clave del TP: Índice único para evitar duplicados en la base de datos
             b.HasIndex(x => new { x.PantryItemId, x.WarningType }).IsUnique();
         });
+        builder.Entity<ExternalApiMetricLog>(b =>
+        {
+            b.ToTable("AppExternalApiMetricLogs");
+            b.ConfigureByConvention();
+            b.Property(x => x.OccurredAtUtc).IsRequired();
+            b.Property(x => x.Provider).IsRequired().HasMaxLength(ExternalApiMetricLogConsts.MaxProviderLength);
+            b.Property(x => x.QueryType).IsRequired();
+            b.Property(x => x.DurationMs).IsRequired();
+            b.Property(x => x.Outcome).IsRequired();
+            b.Property(x => x.HttpStatusCode).IsRequired(false);
+            b.Property(x => x.ErrorCategory).HasMaxLength(ExternalApiMetricLogConsts.MaxErrorCategoryLength).IsRequired(false);
+
+            b.HasIndex(x => x.OccurredAtUtc);
+            b.HasIndex(x => x.QueryType);
+            b.HasIndex(x => x.Outcome);
+        });
+
         builder.Entity<UserDietaryPreference>(b =>
         {
             b.ToTable("AppUserDietaryPreferences");

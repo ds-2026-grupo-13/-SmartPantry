@@ -3,6 +3,7 @@ import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { LocalizationPipe } from '@abp/ng.core';
 import { ExpirationAlertDto, ExpirationAlertService } from '@proxy/alerts';
+import { EthicalNoticeBannerComponent } from '../shared/ethical-notice-banner.component';
 
 export type AlertUrgency = 'expired' | 'today' | 'tomorrow' | 'soon';
 
@@ -23,7 +24,7 @@ export function getUrgency(alert: ExpirationAlertDto): AlertUrgency {
   selector: 'app-alerts',
   standalone: true,
   templateUrl: './alerts.component.html',
-  imports: [DatePipe, RouterLink, LocalizationPipe],
+  imports: [DatePipe, RouterLink, LocalizationPipe, EthicalNoticeBannerComponent],
 })
 export class AlertsComponent implements OnInit {
   private readonly alertService = inject(ExpirationAlertService);

@@ -10,6 +10,7 @@ import {
 } from '@proxy/external-products';
 import { EMPTY } from 'rxjs';
 import { catchError, finalize, tap } from 'rxjs/operators';
+import { CompatibilityBadgeComponent } from '../shared/compatibility-badge/compatibility-badge.component';
 
 /** Forma en la que el usuario busca: por código de barras (RF-05) o por texto libre (RF-06). */
 type SearchMode = 'barcode' | 'text';
@@ -19,7 +20,7 @@ type SearchMode = 'barcode' | 'text';
   standalone: true,
   templateUrl: './product-search.component.html',
   styleUrls: ['./product-search.component.scss'],
-  imports: [CommonModule, FormsModule, LocalizationPipe],
+  imports: [CommonModule, FormsModule, LocalizationPipe, CompatibilityBadgeComponent],
 })
 export class ProductSearchComponent {
   private readonly externalProductService = inject(ExternalProductService);

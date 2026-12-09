@@ -6,6 +6,7 @@ import {
   ExternalProductSearchResultDto,
   ExternalProductService,
 } from '@proxy/external-products';
+import { CompatibilityStatus, DietaryPreferenceService } from '@proxy/preferences';
 import { Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProductSearchComponent } from './product-search.component';
@@ -42,6 +43,18 @@ describe('ProductSearchComponent', () => {
       providers: [
         { provide: ExternalProductService, useValue: externalProductServiceMock },
         { provide: LocalizationService, useValue: localizationServiceMock },
+        {
+          provide: DietaryPreferenceService,
+          useValue: {
+            checkCompatibility: vi.fn(() =>
+              of({
+                status: CompatibilityStatus.NoWarnings,
+                matchedTerms: [],
+                showAlertsOnScreen: true,
+              }),
+            ),
+          },
+        },
       ],
     }).compileComponents();
 

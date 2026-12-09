@@ -11,8 +11,7 @@ public class SmartPantryPermissionDefinitionProvider : PermissionDefinitionProvi
     {
         var myGroup = context.AddGroup(SmartPantryPermissions.GroupName);
 
-        //Define your own permissions here. Example:
-        //myGroup.AddPermission(SmartPantryPermissions.MyPermission1, L("Permission:MyPermission1"));
+        myGroup.AddPermission(SmartPantryPermissions.Metrics, L("Permission:Metrics"));
     }
 
     private static LocalizableString L(string name)

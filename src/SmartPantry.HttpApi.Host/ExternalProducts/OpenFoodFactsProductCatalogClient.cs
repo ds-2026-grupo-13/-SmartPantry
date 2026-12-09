@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -8,6 +9,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
+using SmartPantry.Metrics;
 
 namespace SmartPantry.ExternalProducts;
 
@@ -38,33 +40,43 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
     };
 
     private readonly HttpClient _httpClient;
+    private readonly IExternalApiMetricRecorder? _metricRecorder;
 
-    public OpenFoodFactsProductCatalogClient(HttpClient httpClient)
+    public OpenFoodFactsProductCatalogClient(
+        HttpClient httpClient,
+        IExternalApiMetricRecorder? metricRecorder = null)
     {
         _httpClient = httpClient;
+        _metricRecorder = metricRecorder;
     }
 
     public async Task<ExternalProductDto?> GetByBarcodeAsync(string barcode)
     {
         // La BaseAddress (https://world.openfoodfacts.org/api/v3/) se configura en el registro del módulo.
         var path = $"product/{Uri.EscapeDataString(barcode)}?fields={Uri.EscapeDataString(Fields)}";
+        var stopwatch = Stopwatch.StartNew();
+        int? statusCode = null;
 
         try
         {
             using var response = await _httpClient.GetAsync(path);
+            statusCode = (int)response.StatusCode;
 
             if (response.StatusCode == HttpStatusCode.NotFound)
             {
+                await RecordMetricAsync(ExternalApiQueryType.Barcode, stopwatch, ExternalApiCallOutcome.NotFound, statusCode);
                 return null;
             }
 
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
+                await RecordMetricAsync(ExternalApiQueryType.Barcode, stopwatch, ExternalApiCallOutcome.Error, statusCode, "RateLimited");
                 throw new ExternalCatalogRateLimitException("Open Food Facts limitó temporalmente las consultas.");
             }
 
             if (!response.IsSuccessStatusCode)
             {
+                await RecordMetricAsync(ExternalApiQueryType.Barcode, stopwatch, ExternalApiCallOutcome.Error, statusCode, "HttpError");
                 throw new ExternalCatalogUnavailableException(
                     $"Open Food Facts respondió HTTP {(int)response.StatusCode}.");
             }
@@ -72,21 +84,26 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
             var payload = await response.Content.ReadFromJsonSafeAsync();
             if (payload?.Product is null)
             {
+                await RecordMetricAsync(ExternalApiQueryType.Barcode, stopwatch, ExternalApiCallOutcome.NotFound, statusCode);
                 return null;
             }
 
+            await RecordMetricAsync(ExternalApiQueryType.Barcode, stopwatch, ExternalApiCallOutcome.Success, statusCode);
             return MapProduct(payload.Product, barcode);
         }
         catch (TaskCanceledException ex)
         {
+            await RecordMetricAsync(ExternalApiQueryType.Barcode, stopwatch, ExternalApiCallOutcome.Error, statusCode, "Timeout");
             throw new ExternalCatalogUnavailableException("La consulta a Open Food Facts excedió el tiempo de espera.", ex);
         }
         catch (HttpRequestException ex)
         {
+            await RecordMetricAsync(ExternalApiQueryType.Barcode, stopwatch, ExternalApiCallOutcome.Error, statusCode, "NetworkError");
             throw new ExternalCatalogUnavailableException("No se pudo conectar con Open Food Facts.", ex);
         }
         catch (JsonException ex)
         {
+            await RecordMetricAsync(ExternalApiQueryType.Barcode, stopwatch, ExternalApiCallOutcome.Error, statusCode, "InvalidPayload");
             throw new ExternalCatalogUnavailableException("Open Food Facts devolvió una respuesta que no pudo interpretarse.", ex);
         }
     }
@@ -101,6 +118,9 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
             Fields = SearchFields
         };
 
+        var stopwatch = Stopwatch.StartNew();
+        int? statusCode = null;
+
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Post, SearchUrl)
@@ -109,14 +129,17 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
             };
 
             using var response = await _httpClient.SendAsync(request);
+            statusCode = (int)response.StatusCode;
 
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
+                await RecordMetricAsync(ExternalApiQueryType.TextSearch, stopwatch, ExternalApiCallOutcome.Error, statusCode, "RateLimited");
                 throw new ExternalCatalogRateLimitException("Search-a-licious limitó temporalmente las consultas.");
             }
 
             if (!response.IsSuccessStatusCode)
             {
+                await RecordMetricAsync(ExternalApiQueryType.TextSearch, stopwatch, ExternalApiCallOutcome.Error, statusCode, "HttpError");
                 throw new ExternalCatalogUnavailableException(
                     $"Search-a-licious respondió HTTP {(int)response.StatusCode}.");
             }
@@ -127,6 +150,7 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
             // no respondió correctamente que inventar una lista vacía (RF-09).
             if (payload is null)
             {
+                await RecordMetricAsync(ExternalApiQueryType.TextSearch, stopwatch, ExternalApiCallOutcome.Error, statusCode, "InvalidPayload");
                 throw new ExternalCatalogUnavailableException(
                     "Search-a-licious devolvió una respuesta que no pudo interpretarse.");
             }
@@ -134,6 +158,12 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
             var items = (payload.Hits ?? Array.Empty<SearchAliciousHit>())
                 .Select(hit => MapHit(hit))
                 .ToList();
+
+            var outcome = payload.Count > 0
+                ? ExternalApiCallOutcome.Success
+                : ExternalApiCallOutcome.NotFound;
+
+            await RecordMetricAsync(ExternalApiQueryType.TextSearch, stopwatch, outcome, statusCode);
 
             return new ExternalProductSearchPage(
                 items,
@@ -144,17 +174,43 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
         }
         catch (TaskCanceledException ex)
         {
+            await RecordMetricAsync(ExternalApiQueryType.TextSearch, stopwatch, ExternalApiCallOutcome.Error, statusCode, "Timeout");
             throw new ExternalCatalogUnavailableException("La consulta a Search-a-licious excedió el tiempo de espera.", ex);
         }
         catch (HttpRequestException ex)
         {
+            await RecordMetricAsync(ExternalApiQueryType.TextSearch, stopwatch, ExternalApiCallOutcome.Error, statusCode, "NetworkError");
             throw new ExternalCatalogUnavailableException("No se pudo conectar con Search-a-licious.", ex);
         }
         catch (JsonException ex)
         {
+            await RecordMetricAsync(ExternalApiQueryType.TextSearch, stopwatch, ExternalApiCallOutcome.Error, statusCode, "InvalidPayload");
             throw new ExternalCatalogUnavailableException(
                 "Search-a-licious devolvió una respuesta que no pudo interpretarse.", ex);
         }
+    }
+
+    private Task RecordMetricAsync(
+        ExternalApiQueryType queryType,
+        Stopwatch stopwatch,
+        ExternalApiCallOutcome outcome,
+        int? httpStatusCode,
+        string? errorCategory = null)
+    {
+        stopwatch.Stop();
+
+        if (_metricRecorder is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        return _metricRecorder.RecordAsync(
+            queryType,
+            stopwatch.ElapsedMilliseconds,
+            outcome,
+            httpStatusCode,
+            errorCategory,
+            ExternalApiMetricLogConsts.DefaultProvider);
     }
 
     /// <summary>Convierte un producto de la API v3 al modelo interno del grupo.</summary>
@@ -188,7 +244,6 @@ public class OpenFoodFactsProductCatalogClient : IExternalProductCatalogClient
         NutriScore = NormalizeNutriScore(hit.NutriScoreGrade),
         NovaGroup = NormalizeNovaGroup(hit.NovaGroup)
     };
-
     /// <summary>Devuelve el primer texto no vacío; si no hay ninguno, null (no se inventan valores).</summary>
     private static string? FirstText(params string?[] values)
     {
