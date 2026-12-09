@@ -193,6 +193,14 @@
           </div>
 
           <div class="card-body">
+            <!-- Advertencia informativa de compatibilidad con preferencias del usuario (RF-12 / RN-02) -->
+            <div class="mb-3" data-testid="detail-compatibility">
+              <app-compatibility-badge
+                [ingredients]="detail.ingredientsText"
+                [allergens]="detail.allergens"
+              ></app-compatibility-badge>
+            </div>
+
             <div class="row g-3">
               <div class="col-md-4 text-center">
                 @if (detail.imageUrl) {
