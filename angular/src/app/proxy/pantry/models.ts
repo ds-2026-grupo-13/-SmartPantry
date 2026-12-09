@@ -6,6 +6,7 @@ export interface CreatePantryItemDto {
   quantity?: number | null;
   unit?: string | null;
   expirationDate?: string | null;
+  notes?: string | null;
 }
 
 export interface GetPantryItemsInput extends PagedAndSortedResultRequestDto {
@@ -19,6 +20,7 @@ export interface PantryItemDto extends EntityDto<string> {
   quantity?: number | null;
   unit?: string | null;
   expirationDate?: string | null;
+  notes?: string | null;
   status?: PantryItemStatus;
   isExpiringSoon?: boolean;
 }
@@ -27,4 +29,5 @@ export interface UpdatePantryItemDto {
   quantity?: number | null;
   unit?: string | null;
   expirationDate?: string | null;
+  notes?: string | null;
 }

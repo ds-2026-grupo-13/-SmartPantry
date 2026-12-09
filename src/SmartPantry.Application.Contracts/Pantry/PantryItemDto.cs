@@ -11,6 +11,7 @@ public class PantryItemDto : EntityDto<Guid>
     public decimal? Quantity { get; set; }
     public string? Unit { get; set; }
     public DateTime? ExpirationDate { get; set; }
+    public string? Notes { get; set; }
     public PantryItemStatus Status { get; set; }
     public bool IsExpiringSoon { get; set; }
 }

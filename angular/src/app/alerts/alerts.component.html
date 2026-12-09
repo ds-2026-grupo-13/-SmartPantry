@@ -1,0 +1,90 @@
+<div class="container-fluid py-3">
+  <div class="card shadow-sm">
+    <div class="card-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+      <div>
+        <h2 class="card-title mb-1">{{ '::Alerts:Title' | abpLocalization }}</h2>
+        <p class="text-muted mb-0 small">{{ '::Alerts:Subtitle' | abpLocalization }}</p>
+      </div>
+      <a routerLink="/pantry" class="btn btn-outline-primary btn-sm">
+        <i class="fas fa-box-open me-1"></i>{{ '::Alerts:GoToPantry' | abpLocalization }}
+      </a>
+    </div>
+
+    <div class="card-body">
+      <app-ethical-notice-banner></app-ethical-notice-banner>
+      <!-- 1. Cargando -->
+      @if (isLoading) {
+        <div class="text-center py-5" data-testid="alerts-loading">
+          <div class="spinner-border text-primary mb-3" role="status"></div>
+          <p class="text-muted mb-0">{{ '::Alerts:Loading' | abpLocalization }}</p>
+        </div>
+      }
+
+      <!-- 2. Error -->
+      @if (!isLoading && hasError) {
+        <div class="alert alert-danger d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3" role="alert" data-testid="alerts-error">
+          <span><i class="fas fa-exclamation-triangle me-2"></i>{{ '::Alerts:Error' | abpLocalization }}</span>
+          <button type="button" class="btn btn-outline-danger btn-sm" (click)="load()" data-testid="retry-button">
+            <i class="fas fa-redo me-1"></i>{{ '::Alerts:Retry' | abpLocalization }}
+          </button>
+        </div>
+      }
+
+      <!-- 3. Sin alertas -->
+      @if (!isLoading && !hasError && alerts.length === 0) {
+        <div class="text-center py-5" data-testid="alerts-empty">
+          <i class="fas fa-check-circle fa-3x text-success mb-3"></i>
+          <p class="text-muted mb-0">{{ '::Alerts:Empty' | abpLocalization }}</p>
+        </div>
+      }
+
+      <!-- 4. Con alertas -->
+      @if (!isLoading && !hasError && alerts.length > 0) {
+        <div data-testid="alerts-results">
+          @for (alert of alerts; track alert.id) {
+            @let urgency = getUrgency(alert);
+            <div
+              class="border rounded p-3 mb-2 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2"
+              [class.border-danger]="urgency === 'expired' || urgency === 'today'"
+              data-testid="alert-row"
+            >
+              <div>
+                <div class="fw-semibold">{{ alert.productName }}</div>
+                <div class="small text-muted">{{ alert.productBrand }}</div>
+                @if (alert.expirationDate) {
+                  <div class="small">
+                    {{ '::Alerts:ExpirationDate' | abpLocalization }}:
+                    {{ alert.expirationDate | date: 'dd/MM/yyyy' : 'UTC' }}
+                  </div>
+                }
+              </div>
+
+              @switch (urgency) {
+                @case ('expired') {
+                  <span class="badge bg-danger" data-testid="alert-expired">
+                    <i class="fas fa-times-circle me-1"></i>{{ '::Alerts:Expired' | abpLocalization }}
+                  </span>
+                }
+                @case ('today') {
+                  <span class="badge bg-danger" data-testid="alert-today">
+                    <i class="fas fa-exclamation-circle me-1"></i>{{ '::Alerts:ExpiresToday' | abpLocalization }}
+                  </span>
+                }
+                @case ('tomorrow') {
+                  <span class="badge bg-warning text-dark" data-testid="alert-tomorrow">
+                    <i class="fas fa-clock me-1"></i>{{ '::Alerts:ExpiresTomorrow' | abpLocalization }}
+                  </span>
+                }
+                @default {
+                  <span class="badge bg-warning text-dark" data-testid="alert-soon">
+                    <i class="fas fa-clock me-1"></i>{{ '::Alerts:ExpiresInDays' | abpLocalization: '' + alert.daysUntilExpiration }}
+                  </span>
+                }
+              }
+            </div>
+          }
+        </div>
+      }
+    </div>
+  </div>
+</div>

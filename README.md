@@ -97,6 +97,12 @@ classDiagram
         +string Name
         +string Brand
         +string Barcode
+        +string? Categories
+        +string? IngredientsText
+        +List~string~ Allergens
+        +string? ImageUrl
+        +string? NutriScore
+        +int? NovaGroup
     }
 
     class PantryItem {
@@ -107,6 +113,7 @@ classDiagram
         +PantryItemStatus Status
         +decimal? Quantity
         +string? Unit
+        +string? Notes
     }
 
     class ExpirationWarning {
@@ -117,6 +124,13 @@ classDiagram
         +DateTime? ExpirationDate
         +DateTime LastEvaluatedAt
         +string Message
+    }
+
+    class UserDietaryPreference {
+        +Guid Id
+        +Guid OwnerId
+        +string WatchedTermsValue
+        +bool ShowAlertsOnScreen
     }
 
     class ExternalApiMetricLog {
@@ -131,6 +145,7 @@ classDiagram
     }
 
     IdentityUser "1" --> "0..*" PantryItem : owns (OwnerId)
+    IdentityUser "1" --> "0..1" UserDietaryPreference : configures (OwnerId)
     Product "1" --> "0..*" PantryItem : referenced by (ProductId)
     PantryItem "1" --> "0..*" ExpirationWarning : generates (PantryItemId)
 ```

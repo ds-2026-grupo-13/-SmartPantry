@@ -82,7 +82,8 @@ public class PantryAppService : SmartPantryAppService, IPantryAppService
             input.ExpirationDate,
             PantryItemStatus.Active,
             input.Quantity,
-            input.Unit
+            input.Unit,
+            input.Notes
         );
 
         await _pantryItemRepository.InsertAsync(item, autoSave: true);
@@ -96,6 +97,7 @@ public class PantryAppService : SmartPantryAppService, IPantryAppService
         item.SetQuantity(input.Quantity);
         item.SetUnit(input.Unit);
         item.SetExpirationDate(input.ExpirationDate);
+        item.SetNotes(input.Notes);
 
         await _pantryItemRepository.UpdateAsync(item, autoSave: true);
 
@@ -151,6 +153,7 @@ public class PantryAppService : SmartPantryAppService, IPantryAppService
             Quantity = item.Quantity,
             Unit = item.Unit,
             ExpirationDate = item.ExpirationDate,
+            Notes = item.Notes,
             Status = item.Status,
             IsExpiringSoon = isExpiringSoon
         };
