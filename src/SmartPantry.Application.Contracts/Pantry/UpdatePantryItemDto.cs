@@ -14,6 +14,9 @@ public class UpdatePantryItemDto : IValidatableObject
 
     public DateTime? ExpirationDate { get; set; }
 
+    [StringLength(PantryItemConsts.MaxNotesLength, ErrorMessage = "La nota no puede superar los 500 caracteres.")]
+    public string? Notes { get; set; }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (ExpirationDate.HasValue && (ExpirationDate.Value.Year < 2000 || ExpirationDate.Value.Year > 2100))

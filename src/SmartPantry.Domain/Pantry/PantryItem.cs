@@ -16,6 +16,7 @@ public class PantryItem : AggregateRoot<Guid>
     public DateTime? ExpirationDate { get; private set; }
     public decimal? Quantity { get; private set; }
     public string? Unit { get; private set; }
+    public string? Notes { get; private set; }
 
     // Constructor privado requerido por Entity Framework Core
     private PantryItem() { }
@@ -27,7 +28,8 @@ public class PantryItem : AggregateRoot<Guid>
         DateTime? expirationDate = null,
         PantryItemStatus status = PantryItemStatus.Active,
         decimal? quantity = null,
-        string? unit = null)
+        string? unit = null,
+        string? notes = null)
         : base(id)
     {
         SetOwner(ownerId);
@@ -36,6 +38,7 @@ public class PantryItem : AggregateRoot<Guid>
         SetExpirationDate(expirationDate);
         SetQuantity(quantity);
         SetUnit(unit);
+        SetNotes(notes);
     }
 
     public void SetOwner(Guid ownerId)
@@ -95,6 +98,28 @@ public class PantryItem : AggregateRoot<Guid>
         }
 
         Unit = normalized;
+    }
+
+    /// <summary>
+    /// Nota privada del usuario sobre el ítem (RF-14). Opcional, máximo 500 caracteres.
+    /// </summary>
+    public void SetNotes(string? notes)
+    {
+        if (string.IsNullOrWhiteSpace(notes))
+        {
+            Notes = null;
+            return;
+        }
+
+        var normalized = notes.Trim();
+        if (normalized.Length > PantryItemConsts.MaxNotesLength)
+        {
+            throw new ArgumentException(
+                $"La nota no puede superar los {PantryItemConsts.MaxNotesLength} caracteres.",
+                nameof(notes));
+        }
+
+        Notes = normalized;
     }
 
     public void MarkAsConsumed()

@@ -75,4 +75,37 @@ public class Product_Tests
             new Product(Guid.NewGuid(), "Producto Valido", "Marca Valida", invalidBarcode!);
         });
     }
+
+    [Fact]
+    public void Should_Set_And_Normalize_Optional_Details()
+    {
+        var product = new Product(Guid.NewGuid(), "Arroz", "Gallo", "7790001111111");
+
+        product.SetDetails(" Cereales ", " Arroz ", new[] { "gluten", "GLUTEN", " soja " }, " https://img ", "b", 2);
+
+        product.Categories.ShouldBe("Cereales");
+        product.IngredientsText.ShouldBe("Arroz");
+        product.Allergens.ShouldBe(new[] { "gluten", "soja" });
+        product.ImageUrl.ShouldBe("https://img");
+        product.NutriScore.ShouldBe("B");
+        product.NovaGroup.ShouldBe(2);
+
+        product.SetDetails(null, "  ", null, null, null, null);
+        product.Categories.ShouldBeNull();
+        product.IngredientsText.ShouldBeNull();
+        product.Allergens.ShouldBeEmpty();
+        product.NutriScore.ShouldBeNull();
+        product.NovaGroup.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Should_Reject_Invalid_NutriScore_And_NovaGroup()
+    {
+        var product = new Product(Guid.NewGuid(), "Arroz", "Gallo", "7790001111111");
+
+        Should.Throw<ArgumentException>(() => product.SetNutriScore("F"));
+        Should.Throw<ArgumentException>(() => product.SetNutriScore("AB"));
+        Should.Throw<ArgumentOutOfRangeException>(() => product.SetNovaGroup(0));
+        Should.Throw<ArgumentOutOfRangeException>(() => product.SetNovaGroup(5));
+    }
 }
