@@ -409,6 +409,15 @@
                   }
                 </div>
 
+                @if (activeLookedUpProduct) {
+                  <div class="mb-3" data-testid="create-compatibility">
+                    <app-compatibility-badge
+                      [ingredients]="activeLookedUpProduct.ingredientsText"
+                      [allergens]="activeLookedUpProduct.allergens"
+                    ></app-compatibility-badge>
+                  </div>
+                }
+
                 <div class="mb-3">
                   <label for="createName" class="form-label">
                     {{ '::Pantry:ProductName' | abpLocalization }} *

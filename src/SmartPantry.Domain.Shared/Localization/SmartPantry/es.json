@@ -237,6 +237,9 @@
     "ProductSearch:Missing:Ingredients": "Sin lista de ingredientes informada",
     "ProductSearch:Missing:Allergens": "Sin alérgenos informados",
     "ProductSearch:Missing:NutriScore": "Sin Nutri-Score informado",
-    "ProductSearch:Missing:NovaGroup": "Sin grupo NOVA informado"
+    "ProductSearch:Missing:NovaGroup": "Sin grupo NOVA informado",
+    "ProductSearch:Detail:AddToPantry": "Agregar a mi despensa",
+    "Profile:ManageAccount": "Editar nombre visible, correo y contraseña",
+    "Profile:ManageAccountHint": "La actualización de nombre visible, correo electrónico y contraseña utiliza la gestión de cuenta integrada de ABP."
   }
 }
