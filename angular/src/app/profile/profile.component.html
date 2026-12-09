@@ -48,6 +48,19 @@
               <dd class="col-sm-9">{{ (profile.name || '') + ' ' + (profile.surname || '') || '-' }}</dd>
             </dl>
 
+            <div class="mb-4">
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-primary"
+                (click)="goToAccountManage()"
+                data-testid="profile-manage-account-button"
+              >
+                <i class="fas fa-user-edit me-1"></i>
+                {{ '::Profile:ManageAccount' | abpLocalization }}
+              </button>
+              <div class="form-text">{{ '::Profile:ManageAccountHint' | abpLocalization }}</div>
+            </div>
+
             <form [formGroup]="form" (ngSubmit)="savePhoto()" novalidate>
               <div class="mb-3">
                 <label for="profile-photo-url" class="form-label">

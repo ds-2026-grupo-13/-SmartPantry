@@ -3,6 +3,7 @@ import { ListService, LocalizationService, PagedResultDto } from '@abp/ng.core';
 import { Confirmation, ConfirmationService } from '@abp/ng.theme.shared';
 import { ExternalProductLookupStatus, ExternalProductService } from '@proxy/external-products';
 import { PantryItemDto, PantryItemStatus, PantryService } from '@proxy/pantry';
+import { CompatibilityStatus, DietaryPreferenceService } from '@proxy/preferences';
 import { ProductService } from '@proxy/products';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -83,6 +84,18 @@ describe('PantryComponent', () => {
         { provide: ExternalProductService, useValue: externalProductServiceMock },
         { provide: ConfirmationService, useValue: confirmationServiceMock },
         { provide: LocalizationService, useValue: localizationServiceMock },
+        {
+          provide: DietaryPreferenceService,
+          useValue: {
+            checkCompatibility: vi.fn(() =>
+              of({
+                status: CompatibilityStatus.NoWarnings,
+                matchedTerms: [],
+                showAlertsOnScreen: true,
+              })
+            ),
+          },
+        },
       ],
     })
       .overrideComponent(PantryComponent, {
@@ -510,6 +523,26 @@ describe('PantryComponent', () => {
         { skipHandleError: true }
       );
       expect(component.isCreating).toBe(false);
+    });
+
+    it('debe mostrar el badge de compatibilidad (RF-12) al precargar un producto desde la busqueda o por codigo', () => {
+      const compiled = createComponentWithEmptyList();
+
+      component.openCreateWithProduct({
+        status: ExternalProductLookupStatus.Found,
+        barcode: '3017620422003',
+        name: 'Nutella',
+        brand: 'Ferrero',
+        ingredientsText: 'Azucar, avellanas, leche',
+        allergens: ['milk', 'nuts'],
+      });
+      fixture.detectChanges();
+
+      expect(component.isCreating).toBe(true);
+      expect(component.createForm.get('barcode')?.value).toBe('3017620422003');
+      expect(component.createForm.get('name')?.value).toBe('Nutella');
+      expect(component.activeLookedUpProduct?.barcode).toBe('3017620422003');
+      expect(compiled.querySelector('[data-testid="create-compatibility"]')).not.toBeNull();
     });
   });
 

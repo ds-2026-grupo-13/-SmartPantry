@@ -204,6 +204,9 @@
     "ProductSearch:Missing:Ingredients": "No ingredients list reported",
     "ProductSearch:Missing:Allergens": "No allergens reported",
     "ProductSearch:Missing:NutriScore": "No Nutri-Score reported",
-    "ProductSearch:Missing:NovaGroup": "No NOVA group reported"
+    "ProductSearch:Missing:NovaGroup": "No NOVA group reported",
+    "ProductSearch:Detail:AddToPantry": "Add to my pantry",
+    "Profile:ManageAccount": "Edit display name, email and password",
+    "Profile:ManageAccountHint": "Updating display name, email address and password uses ABP's built-in account management."
   }
 }

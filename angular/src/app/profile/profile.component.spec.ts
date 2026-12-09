@@ -1,5 +1,6 @@
 import { LocalizationService } from '@abp/ng.core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { UserProfileDto, UserProfileService } from '@proxy/profile';
 import { Subject, of } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -77,5 +78,18 @@ describe('ProfileComponent', () => {
     );
     expect(component.saveSuccess).toBe(true);
     expect(fixture.nativeElement.querySelector('[data-testid="profile-save-success"]')).not.toBeNull();
+  });
+
+  it('debe navegar a la gestión de cuenta de ABP para editar nombre visible y correo (RF-02)', () => {
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const btn = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="profile-manage-account-button"]'
+    ) as HTMLButtonElement;
+    expect(btn).not.toBeNull();
+    btn.click();
+
+    expect(navSpy).toHaveBeenCalledWith(['/account/manage']);
   });
 });

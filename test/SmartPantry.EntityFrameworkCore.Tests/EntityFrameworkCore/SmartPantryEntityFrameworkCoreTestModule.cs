@@ -14,8 +14,8 @@ namespace SmartPantry.EntityFrameworkCore;
 
 [DependsOn(
     typeof(AbpOpenIddictEntityFrameworkCoreModule),
-    typeof(SmartPantryApplicationTestModule),
     typeof(SmartPantryEntityFrameworkCoreModule),
+    typeof(SmartPantryApplicationTestModule),
     typeof(AbpEntityFrameworkCoreSqliteModule)
 )]
 public class SmartPantryEntityFrameworkCoreTestModule : AbpModule

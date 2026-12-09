@@ -2,6 +2,7 @@ import { LocalizationPipe } from '@abp/ng.core';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { Router } from '@angular/router';
 import { UserProfileDto, UserProfileService } from '@proxy/profile';
 
 function optionalHttpUrlValidator(control: AbstractControl): ValidationErrors | null {
@@ -32,6 +33,7 @@ function optionalHttpUrlValidator(control: AbstractControl): ValidationErrors | 
 export class ProfileComponent implements OnInit {
   private readonly profileService = inject(UserProfileService);
   private readonly fb = inject(FormBuilder);
+  private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
 
   profile: UserProfileDto | null = null;
@@ -94,6 +96,11 @@ export class ProfileComponent implements OnInit {
 
   onPhotoPreviewError(): void {
     this.previewImageError = true;
+  }
+
+  /** RF-02: redirige a la pantalla nativa de cuenta de ABP para actualizar nombre visible, correo y contraseña. */
+  goToAccountManage(): void {
+    this.router.navigate(['/account/manage']);
   }
 
   get initials(): string {

@@ -6,6 +6,7 @@ using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using NSubstitute;
 using SmartPantry.Metrics;
 using SmartPantry.Pantry;
@@ -28,10 +29,10 @@ public class SmartPantryApplicationTestModule : AbpModule
 {
     public override void ConfigureServices(ServiceConfigurationContext context)
     {
-        context.Services.AddSingleton(Substitute.For<IOpenIddictApplicationRepository>());
-        context.Services.AddSingleton(Substitute.For<IPermissionGroupDefinitionRecordRepository>());
-        context.Services.AddSingleton(Substitute.For<IPermissionDefinitionRecordRepository>());
-        context.Services.AddSingleton(Substitute.For<IPermissionGrantRepository>());
+        context.Services.TryAddSingleton(Substitute.For<IOpenIddictApplicationRepository>());
+        context.Services.TryAddSingleton(Substitute.For<IPermissionGroupDefinitionRecordRepository>());
+        context.Services.TryAddSingleton(Substitute.For<IPermissionDefinitionRecordRepository>());
+        context.Services.TryAddSingleton(Substitute.For<IPermissionGrantRepository>());
 
         // Repositorio en memoria para Product
         var products = new ConcurrentDictionary<Guid, Product>();
@@ -106,7 +107,7 @@ public class SmartPantryApplicationTestModule : AbpModule
                 return Task.CompletedTask;
             });
 
-        context.Services.AddSingleton<IRepository<Product, Guid>>(productRepo);
+        context.Services.TryAddSingleton<IRepository<Product, Guid>>(productRepo);
 
         // Repositorio en memoria para PantryItem
         var pantryItems = new ConcurrentDictionary<Guid, PantryItem>();
@@ -173,7 +174,7 @@ public class SmartPantryApplicationTestModule : AbpModule
                 return Task.CompletedTask;
             });
 
-        context.Services.AddSingleton<IRepository<PantryItem, Guid>>(pantryRepo);
+        context.Services.TryAddSingleton<IRepository<PantryItem, Guid>>(pantryRepo);
         // Repositorio en memoria para UserDietaryPreference (RF-03)
         var preferences = new ConcurrentDictionary<Guid, UserDietaryPreference>();
         var preferenceRepo = Substitute.For<IRepository<UserDietaryPreference, Guid>>();
@@ -213,7 +214,7 @@ public class SmartPantryApplicationTestModule : AbpModule
                 return Task.FromResult(preferences.Values.Where(predicate).ToList());
             });
 
-        context.Services.AddSingleton<IRepository<UserDietaryPreference, Guid>>(preferenceRepo);
+        context.Services.TryAddSingleton<IRepository<UserDietaryPreference, Guid>>(preferenceRepo);
 
         // Repositorio en memoria para ExternalApiMetricLog
         var metricLogs = new ConcurrentDictionary<Guid, ExternalApiMetricLog>();
@@ -245,7 +246,7 @@ public class SmartPantryApplicationTestModule : AbpModule
                 return Task.CompletedTask;
             });
 
-        context.Services.AddSingleton<IRepository<ExternalApiMetricLog, Guid>>(metricRepo);
+        context.Services.TryAddSingleton<IRepository<ExternalApiMetricLog, Guid>>(metricRepo);
 
         // Repositorio en memoria para IdentityUser (pruebas de RF-02 perfil)
         var users = new ConcurrentDictionary<Guid, IdentityUser>();
@@ -275,9 +276,9 @@ public class SmartPantryApplicationTestModule : AbpModule
                 return Task.FromResult(user);
             });
 
-        context.Services.AddSingleton<IIdentityUserRepository>(userRepo);
+        context.Services.TryAddSingleton<IIdentityUserRepository>(userRepo);
         // Mocks para evitar dependencias de AuditLogging durante las pruebas
-        context.Services.AddSingleton(Substitute.For<Volo.Abp.AuditLogging.IAuditLogRepository>());
-        context.Services.AddSingleton(Substitute.For<Volo.Abp.AuditLogging.IAuditLogInfoToAuditLogConverter>());
+        context.Services.TryAddSingleton(Substitute.For<Volo.Abp.AuditLogging.IAuditLogRepository>());
+        context.Services.TryAddSingleton(Substitute.For<Volo.Abp.AuditLogging.IAuditLogInfoToAuditLogConverter>());
     }
 }

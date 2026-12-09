@@ -26,6 +26,7 @@ import {
 import { CreateProductDto, ProductService } from '@proxy/products';
 import { EMPTY, throwError } from 'rxjs';
 import { catchError, finalize, switchMap, tap } from 'rxjs/operators';
+import { CompatibilityBadgeComponent } from '../shared/compatibility-badge/compatibility-badge.component';
 
 export const NOTES_MAX_LENGTH = 500;
 
@@ -142,7 +143,14 @@ export function validExpirationDateValidator(control: AbstractControl): Validati
   templateUrl: './pantry.component.html',
   styleUrls: ['./pantry.component.scss'],
   providers: [ListService],
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, LocalizationPipe, DatePipe],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ReactiveFormsModule,
+    LocalizationPipe,
+    DatePipe,
+    CompatibilityBadgeComponent,
+  ],
 })
 export class PantryComponent implements OnInit {
   readonly list = inject(ListService);
@@ -178,6 +186,15 @@ export class PantryComponent implements OnInit {
 
   get items(): PantryItemDto[] {
     return this.data.items ?? [];
+  }
+
+  /** Producto externo activo correspondiente al código de barras actualmente escrito en el alta (RF-12). */
+  get activeLookedUpProduct(): ExternalProductLookupResultDto | null {
+    const currentBarcode = toNullableText(this.createForm?.get('barcode')?.value);
+    if (!currentBarcode || !this.lookedUpExternal || this.lookedUpExternal.barcode !== currentBarcode) {
+      return null;
+    }
+    return this.lookedUpExternal.data;
   }
 
   constructor() {
@@ -232,6 +249,17 @@ export class PantryComponent implements OnInit {
     };
 
     this.list.hookToQuery(streamCreator).subscribe();
+
+    const prefill =
+      typeof history !== 'undefined' && history.state ? history.state.prefillProduct : null;
+    if (prefill?.barcode) {
+      this.openCreateWithProduct(prefill);
+      if (typeof history !== 'undefined' && typeof history.replaceState === 'function') {
+        const nextState = { ...history.state };
+        delete nextState.prefillProduct;
+        history.replaceState(nextState, '');
+      }
+    }
   }
 
   retry(): void {
@@ -324,6 +352,24 @@ export class PantryComponent implements OnInit {
       expirationDate: '',
       notes: '',
     });
+  }
+
+  /** Abre el modal de alta precargando un producto seleccionado desde la búsqueda de catálogo (HU-03). */
+  openCreateWithProduct(product: ExternalProductLookupResultDto): void {
+    this.openCreate();
+    const barcode = toNullableText(product.barcode);
+    if (!barcode) {
+      return;
+    }
+
+    this.barcodeLookupState = 'found';
+    this.lookedUpExternal = { barcode, data: product };
+    this.createForm.patchValue({
+      barcode,
+      name: product.name ?? '',
+      brand: product.brand ?? '',
+    });
+    this.cdr.markForCheck();
   }
 
   cancelCreate(): void {

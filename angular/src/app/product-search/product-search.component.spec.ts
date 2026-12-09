@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { LocalizationService } from '@abp/ng.core';
 import {
   ExternalProductLookupResultDto,
@@ -337,5 +338,29 @@ describe('ProductSearchComponent', () => {
     fixture.detectChanges();
 
     expect(externalProductServiceMock.getByText).not.toHaveBeenCalled();
+  });
+
+  it('debe permitir enviar el producto del detalle directo al alta de Mi despensa (HU-03)', () => {
+    const router = TestBed.inject(Router);
+    const navSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const detailProduct: ExternalProductLookupResultDto = {
+      status: ExternalProductLookupStatus.Found,
+      barcode: '3017620422003',
+      name: 'Nutella',
+      brand: 'Ferrero',
+    };
+    component.detail = detailProduct;
+    fixture.detectChanges();
+
+    const addBtn = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="detail-add-to-pantry"]'
+    ) as HTMLButtonElement;
+    expect(addBtn).not.toBeNull();
+    addBtn.click();
+
+    expect(navSpy).toHaveBeenCalledWith(['/pantry'], {
+      state: { prefillProduct: detailProduct },
+    });
   });
 });

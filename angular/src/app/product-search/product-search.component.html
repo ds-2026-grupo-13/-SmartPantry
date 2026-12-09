@@ -180,16 +180,27 @@
       <!-- 6. Ficha de detalle (RF-07) -->
       @if (detail) {
         <div class="card mt-4" data-testid="product-detail">
-          <div class="card-header d-flex justify-content-between align-items-center">
+          <div class="card-header d-flex justify-content-between align-items-center gap-2 flex-wrap">
             <h3 class="h6 mb-0">{{ '::ProductSearch:Detail:Title' | abpLocalization }}</h3>
-            <button
-              type="button"
-              class="btn btn-sm btn-outline-secondary"
-              (click)="closeDetail()"
-              data-testid="detail-close"
-            >
-              {{ '::ProductSearch:Detail:Close' | abpLocalization }}
-            </button>
+            <div class="d-flex gap-2">
+              <button
+                type="button"
+                class="btn btn-sm btn-primary"
+                (click)="addToPantry(detail)"
+                data-testid="detail-add-to-pantry"
+              >
+                <i class="fas fa-plus me-1"></i>
+                {{ '::ProductSearch:Detail:AddToPantry' | abpLocalization }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary"
+                (click)="closeDetail()"
+                data-testid="detail-close"
+              >
+                {{ '::ProductSearch:Detail:Close' | abpLocalization }}
+              </button>
+            </div>
           </div>
 
           <div class="card-body">

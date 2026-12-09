@@ -42,15 +42,22 @@ Repositorio del Trabajo Práctico Integrador de Desarrollo de Software 2026.
    yarn start
    ```
 
-### Pruebas automatizadas
-- **BackEnd (.NET / xUnit):**
+### Pruebas automatizadas y cobertura unitaria
+- **BackEnd (.NET / xUnit — Dominio, Aplicación e Integración EF Core):**
   ```bash
-  dotnet test SmartPantry.slnx
+  dotnet test SmartPantry.slnx --configuration Release
   ```
+- **Cobertura unitaria de `Domain` y `Application` (objetivo ≥ 70 % con `CodeCoverage.runsettings`):**
+  ```bash
+  dotnet test test/SmartPantry.Domain.Tests/SmartPantry.Domain.Tests.csproj --settings CodeCoverage.runsettings --collect:"Code Coverage;Format=Cobertura"
+  dotnet test test/SmartPantry.Application.Tests/SmartPantry.Application.Tests.csproj --settings CodeCoverage.runsettings --collect:"Code Coverage;Format=Cobertura"
+  ```
+  `CodeCoverage.runsettings` incluye únicamente `SmartPantry.Domain.dll` y `SmartPantry.Application.dll` (`IncludeTestAssembly=False`) y excluye DTOs, migraciones, código generado y clases de configuración/arranque. La cobertura consolidada verificada alcanza **96,08 % (`833 / 867` líneas ejecutables)**.
 - **FrontEnd (Angular / Vitest):**
   ```bash
   cd angular
   yarn test --watch=false
+  yarn build
   ```
 
 ### Variables y parámetros de configuración relevantes
@@ -79,7 +86,16 @@ Repositorio del Trabajo Práctico Integrador de Desarrollo de Software 2026.
   1. Los datos de productos provienen de **Open Food Facts** (fuente externa colaborativa).
   2. Las preferencias y alertas son meramente informativas y **no equivalen a un diagnóstico ni a un consejo médico**.
 
-### 4. Diagrama de Dominio Final
+### 4. Integración externa con Open Food Facts y recorrido conectado (`RF-05` a `RF-12`)
+- **Desacoplamiento (`IExternalProductCatalogClient`):** `ExternalProductAppService` consume únicamente la interfaz propia; `OpenFoodFactsProductCatalogClient` se inyecta con `HttpClient` administrado por `IHttpClientFactory` (`Timeout = 10s`, encabezado `User-Agent: SmartPantry/1.0 (+https://github.com/ds-2026-grupo-13/-SmartPantry)`).
+- **Dos endpoints externos diferenciados:**
+  1. **Por código de barras (`RF-05` / `RF-07`):** `GET https://world.openfoodfacts.org/api/v3/product/{barcode}?fields=code,product_name,product_name_es,brands,quantity,image_front_url,categories,ingredients_text,allergens,nutriscore_grade,nova_group`.
+  2. **Por texto libre paginado (`RF-06`):** `POST https://search.openfoodfacts.org/search` (*Search-a-licious*) con `{ q, page, page_size, fields }`, normalizando etiquetas de taxonomía (`en:milk` → `milk`) y mapeando a DTOs propios sin exponer el JSON crudo del proveedor ni inventar datos faltantes (`RF-09`).
+- **Recorrido de punta a punta en Angular:**
+  - Desde `/product-search`, al abrir la ficha de detalle de cualquier producto encontrado por código o texto se evalúa automáticamente su compatibilidad con las preferencias del usuario (`<app-compatibility-badge>`, `RF-12` / `RN-02`) y se ofrece el botón **"Agregar a mi despensa"**, que redirige a `/pantry` precargando el producto y sus metadatos en el formulario de alta (`HU-03`).
+  - Al guardar en `/pantry`, `ProductAppService.CreateAsync` persiste el producto en `AppProducts` reutilizando el registro existente si el `Barcode` ya está registrado (`RF-08` / `RN-04`, reforzado con índice único `IX_AppProducts_Barcode`), y `PantryAppService.CreateAsync` crea el ítem personal con cantidad, unidad, fecha de vencimiento y nota privada (`RF-10` / `RF-14`).
+
+### 5. Diagrama de Dominio Final
 
 ```mermaid
 classDiagram
@@ -177,7 +193,7 @@ En las llamadas del proxy `PantryService` desde `PantryComponent` se utiliza `{ 
 
 | Requerimiento | Método `PantryAppService` | Endpoint HTTP | Método `PantryService` (`@proxy/pantry`) | Uso en `PantryComponent` |
 | :--- | :--- | :--- | :--- | :--- |
-| **RF-10** Agregar a despensa | `CreateAsync(CreatePantryItemDto)` | `POST /api/app/pantry` | `create(input, config)` | Contrato disponible en proxy |
+| **RF-10** Agregar a despensa | `CreateAsync(CreatePantryItemDto)` | `POST /api/app/pantry` | `create(input, config)` | `saveCreate()` (Modal de alta + precarga desde `/product-search`) |
 | **RF-11** Listar propios (paginado) | `GetListAsync(GetPantryItemsInput)` | `GET /api/app/pantry` | `getList(input, config)` | `ngOnInit` (`list.hookToQuery`) / `retry()` |
 | **RF-11** Consultar ítem propio | `GetAsync(Guid id)` | `GET /api/app/pantry/{id}` | `get(id, config)` | Contrato disponible en proxy |
 | **RF-11** Editar cantidad, unidad y fecha | `UpdateAsync(Guid id, UpdatePantryItemDto)` | `PUT /api/app/pantry/{id}` | `update(id, input, config)` | `saveEdit()` (Formulario reactivo) |

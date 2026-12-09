@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
 import { LocalizationPipe } from '@abp/ng.core';
 import {
   ExternalProductLookupResultDto,
@@ -24,6 +25,7 @@ type SearchMode = 'barcode' | 'text';
 })
 export class ProductSearchComponent {
   private readonly externalProductService = inject(ExternalProductService);
+  private readonly router = inject(Router);
   private readonly cdr = inject(ChangeDetectorRef);
 
   /** Expuesto al template para poder comparar estados en la vista. */
@@ -140,6 +142,13 @@ export class ProductSearchComponent {
   closeDetail(): void {
     this.detail = null;
     this.cdr.markForCheck();
+  }
+
+  /** HU-03 / RF-08 / RF-10: navega a Mi despensa precargando el producto seleccionado en el alta. */
+  addToPantry(product: ExternalProductLookupResultDto): void {
+    this.router.navigate(['/pantry'], {
+      state: { prefillProduct: product },
+    });
   }
 
   retry(): void {
