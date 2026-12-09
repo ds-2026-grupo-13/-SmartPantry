@@ -20,6 +20,7 @@ using Volo.Abp.TenantManagement;
 using Volo.Abp.TenantManagement.EntityFrameworkCore;
 using SmartPantry.Products; //Se agrega para que el DbContext pueda reconocer la entidad Product
 using SmartPantry.Pantry;
+using SmartPantry.Preferences;
 
 namespace SmartPantry.EntityFrameworkCore;
 
@@ -59,7 +60,7 @@ public class SmartPantryDbContext :
     public DbSet<Product> Products { get; set; } //Se agrega el DbSet para la entidad Product, se agrega la tabla Products en la base de datos
     public DbSet<PantryItem> PantryItems { get; set; }
     public DbSet<ExpirationWarning> ExpirationWarnings { get; set; }
-
+    public DbSet<UserDietaryPreference> UserDietaryPreferences { get; set; }
     // Tenant Management
     public DbSet<Tenant> Tenants { get; set; }
     public DbSet<TenantConnectionString> TenantConnectionStrings { get; set; }
@@ -145,6 +146,23 @@ public class SmartPantryDbContext :
 
             // Requisito clave del TP: Índice único para evitar duplicados en la base de datos
             b.HasIndex(x => new { x.PantryItemId, x.WarningType }).IsUnique();
+        });
+        builder.Entity<UserDietaryPreference>(b =>
+        {
+            b.ToTable("AppUserDietaryPreferences");
+            b.ConfigureByConvention();
+
+            b.Property(x => x.OwnerId).IsRequired();
+            b.Property(x => x.ShowAlertsOnScreen).IsRequired();
+            b.Property(x => x.WatchedTermsValue)
+                .IsRequired()
+                .HasMaxLength(DietaryPreferenceConsts.MaxWatchedTermsValueLength);
+
+            // WatchedTerms se calcula a partir de WatchedTermsValue: no es una columna
+            b.Ignore(x => x.WatchedTerms);
+
+            // RF-03: una sola fila de preferencias por usuario, garantizado por la base
+            b.HasIndex(x => x.OwnerId).IsUnique();
         });
     }
 }

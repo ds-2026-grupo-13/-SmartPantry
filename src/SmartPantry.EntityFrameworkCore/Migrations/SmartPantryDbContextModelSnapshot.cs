@@ -117,6 +117,42 @@ namespace SmartPantry.Migrations
                     b.ToTable("AppPantryItems", (string)null);
                 });
 
+            modelBuilder.Entity("SmartPantry.Preferences.UserDietaryPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasColumnName("ConcurrencyStamp");
+
+                    b.Property<string>("ExtraProperties")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("ExtraProperties");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("ShowAlertsOnScreen")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("WatchedTermsValue")
+                        .IsRequired()
+                        .HasMaxLength(1530)
+                        .HasColumnType("nvarchar(1530)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OwnerId")
+                        .IsUnique();
+
+                    b.ToTable("AppUserDietaryPreferences", (string)null);
+                });
+
             modelBuilder.Entity("SmartPantry.Products.Product", b =>
                 {
                     b.Property<Guid>("Id")
