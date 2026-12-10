@@ -1,0 +1,48 @@
+﻿using System.Net;
+using Localization.Resources.AbpUi;
+using SmartPantry.Localization;
+using Volo.Abp.Account;
+using Volo.Abp.AspNetCore.ExceptionHandling;
+using Volo.Abp.SettingManagement;
+using Volo.Abp.FeatureManagement;
+using Volo.Abp.Identity;
+using Volo.Abp.Modularity;
+using Volo.Abp.PermissionManagement.HttpApi;
+using Volo.Abp.Localization;
+using Volo.Abp.TenantManagement;
+
+namespace SmartPantry;
+
+ [DependsOn(
+    typeof(SmartPantryApplicationContractsModule),
+    typeof(AbpPermissionManagementHttpApiModule),
+    typeof(AbpSettingManagementHttpApiModule),
+    typeof(AbpAccountHttpApiModule),
+    typeof(AbpIdentityHttpApiModule),
+    typeof(AbpTenantManagementHttpApiModule),
+    typeof(AbpFeatureManagementHttpApiModule)
+    )]
+public class SmartPantryHttpApiModule : AbpModule
+{
+    public override void ConfigureServices(ServiceConfigurationContext context)
+    {
+        ConfigureLocalization();
+
+        Configure<AbpExceptionHttpStatusCodeOptions>(options =>
+        {
+            options.Map(SmartPantryDomainErrorCodes.DuplicateProductBarcode, HttpStatusCode.BadRequest);
+        });
+    }
+
+    private void ConfigureLocalization()
+    {
+        Configure<AbpLocalizationOptions>(options =>
+        {
+            options.Resources
+                .Get<SmartPantryResource>()
+                .AddBaseTypes(
+                    typeof(AbpUiResource)
+                );
+        });
+    }
+}

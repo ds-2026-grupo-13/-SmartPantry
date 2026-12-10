@@ -1,0 +1,189 @@
+<div class="container-fluid py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+      <h2 class="mb-1">{{ '::Metrics:Title' | abpLocalization }}</h2>
+      <p class="text-muted mb-0">{{ '::Metrics:Subtitle' | abpLocalization }}</p>
+    </div>
+    <button
+      type="button"
+      class="btn btn-outline-primary"
+      (click)="loadMetrics()"
+      [disabled]="isLoading"
+      data-testid="metrics-refresh"
+    >
+      <i class="fas fa-sync-alt me-1" [class.fa-spin]="isLoading" aria-hidden="true"></i>
+      {{ '::Metrics:Refresh' | abpLocalization }}
+    </button>
+  </div>
+
+  <app-ethical-notice-banner></app-ethical-notice-banner>
+
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="row g-3 align-items-end">
+        <div class="col-md-4">
+          <label for="metrics-query-type" class="form-label">
+            {{ '::Metrics:Filter:QueryType' | abpLocalization }}
+          </label>
+          <select
+            id="metrics-query-type"
+            class="form-select"
+            [(ngModel)]="selectedQueryType"
+            (ngModelChange)="onFilterChange()"
+            data-testid="metrics-filter-query-type"
+          >
+            <option [ngValue]="''">{{ '::Metrics:Filter:All' | abpLocalization }}</option>
+            <option [ngValue]="ExternalApiQueryType.Barcode">
+              {{ '::Metrics:QueryType:Barcode' | abpLocalization }}
+            </option>
+            <option [ngValue]="ExternalApiQueryType.TextSearch">
+              {{ '::Metrics:QueryType:TextSearch' | abpLocalization }}
+            </option>
+          </select>
+        </div>
+
+        <div class="col-md-4">
+          <label for="metrics-outcome" class="form-label">
+            {{ '::Metrics:Filter:Outcome' | abpLocalization }}
+          </label>
+          <select
+            id="metrics-outcome"
+            class="form-select"
+            [(ngModel)]="selectedOutcome"
+            (ngModelChange)="onFilterChange()"
+            data-testid="metrics-filter-outcome"
+          >
+            <option [ngValue]="''">{{ '::Metrics:Filter:All' | abpLocalization }}</option>
+            <option [ngValue]="ExternalApiCallOutcome.Success">
+              {{ '::Metrics:Outcome:Success' | abpLocalization }}
+            </option>
+            <option [ngValue]="ExternalApiCallOutcome.NotFound">
+              {{ '::Metrics:Outcome:NotFound' | abpLocalization }}
+            </option>
+            <option [ngValue]="ExternalApiCallOutcome.Error">
+              {{ '::Metrics:Outcome:Error' | abpLocalization }}
+            </option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  @if (isLoading) {
+    <div class="text-center py-5" data-testid="metrics-loading">
+      <div class="spinner-border text-primary mb-2" role="status" aria-hidden="true"></div>
+      <p class="text-muted mb-0">{{ '::Metrics:Loading' | abpLocalization }}</p>
+    </div>
+  } @else if (hasError) {
+    <div class="alert alert-danger d-flex justify-content-between align-items-center" data-testid="metrics-error">
+      <span>{{ '::Metrics:Error' | abpLocalization }}</span>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-danger"
+        (click)="loadMetrics()"
+        data-testid="metrics-retry"
+      >
+        {{ '::Metrics:Retry' | abpLocalization }}
+      </button>
+    </div>
+  } @else if (summary) {
+    <div class="row g-3 mb-4" data-testid="metrics-summary-cards">
+      <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 metric-card">
+          <div class="card-body">
+            <div class="text-muted small">{{ '::Metrics:TotalCalls' | abpLocalization }}</div>
+            <div class="fs-3 fw-bold" data-testid="metric-total-calls">{{ summary.totalCalls }}</div>
+            <div class="small text-muted mt-1">
+              {{ '::Metrics:SuccessCount' | abpLocalization }}: {{ summary.successCount }} ·
+              {{ '::Metrics:NotFoundCount' | abpLocalization }}: {{ summary.notFoundCount }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 metric-card">
+          <div class="card-body">
+            <div class="text-muted small">{{ '::Metrics:AverageDuration' | abpLocalization }}</div>
+            <div class="fs-3 fw-bold" data-testid="metric-avg-duration">
+              {{ summary.averageDurationMs | number: '1.0-2' }} ms
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 metric-card">
+          <div class="card-body">
+            <div class="text-muted small">{{ '::Metrics:ErrorRate' | abpLocalization }}</div>
+            <div class="fs-3 fw-bold text-danger" data-testid="metric-error-rate">
+              {{ summary.errorRatePercent | number: '1.0-2' }}%
+            </div>
+            <div class="small text-muted mt-1">
+              {{ '::Metrics:ErrorCount' | abpLocalization }}: {{ summary.errorCount }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-sm-6 col-xl-3">
+        <div class="card h-100 metric-card">
+          <div class="card-body">
+            <div class="text-muted small">
+              {{ '::Metrics:BarcodeCalls' | abpLocalization }} / {{ '::Metrics:TextSearchCalls' | abpLocalization }}
+            </div>
+            <div class="fs-3 fw-bold" data-testid="metric-query-breakdown">
+              {{ summary.barcodeCallsCount }} / {{ summary.textSearchCallsCount }}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h5 class="mb-0">{{ '::Metrics:RecentEvents' | abpLocalization }}</h5>
+      </div>
+      <div class="card-body p-0">
+        @if (summary.recentEvents.length === 0) {
+          <div class="p-4 text-center text-muted" data-testid="metrics-empty">
+            {{ '::Metrics:Empty' | abpLocalization }}
+          </div>
+        } @else {
+          <div class="table-responsive" data-testid="metrics-events-table">
+            <table class="table table-hover mb-0 align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th>{{ '::Metrics:Column:OccurredAt' | abpLocalization }}</th>
+                  <th>{{ '::Metrics:Column:Provider' | abpLocalization }}</th>
+                  <th>{{ '::Metrics:Column:QueryType' | abpLocalization }}</th>
+                  <th>{{ '::Metrics:Column:DurationMs' | abpLocalization }}</th>
+                  <th>{{ '::Metrics:Column:Outcome' | abpLocalization }}</th>
+                  <th>{{ '::Metrics:Column:HttpStatus' | abpLocalization }}</th>
+                  <th>{{ '::Metrics:Column:ErrorCategory' | abpLocalization }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of summary.recentEvents; track item.id) {
+                  <tr>
+                    <td>{{ item.occurredAtUtc | date: 'medium' : 'UTC' }}</td>
+                    <td>{{ item.provider }}</td>
+                    <td>{{ getQueryTypeKey(item.queryType) | abpLocalization }}</td>
+                    <td>{{ item.durationMs }} ms</td>
+                    <td>
+                      <span class="badge" [ngClass]="getOutcomeBadgeClass(item.outcome)">
+                        {{ getOutcomeKey(item.outcome) | abpLocalization }}
+                      </span>
+                    </td>
+                    <td>{{ item.httpStatusCode ?? '-' }}</td>
+                    <td>{{ item.errorCategory ?? '-' }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</div>

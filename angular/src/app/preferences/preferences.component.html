@@ -1,0 +1,168 @@
+<div class="container-fluid py-3">
+  <div class="card shadow-sm">
+    <div class="card-header">
+      <h2 class="card-title mb-1">{{ '::Preferences:Title' | abpLocalization }}</h2>
+      <p class="text-muted mb-0 small">{{ '::Preferences:Subtitle' | abpLocalization }}</p>
+    </div>
+
+    <div class="card-body">
+      <!-- 1. Cargando -->
+      @if (isLoading) {
+        <div class="text-center py-5" data-testid="preferences-loading">
+          <div class="spinner-border text-primary mb-3" role="status"></div>
+          <p class="text-muted mb-0">{{ '::Preferences:Loading' | abpLocalization }}</p>
+        </div>
+      }
+
+      <!-- 2. Error al cargar -->
+      @if (!isLoading && hasError) {
+        <div class="alert alert-danger d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3" role="alert" data-testid="preferences-error">
+          <span><i class="fas fa-exclamation-triangle me-2"></i>{{ '::Preferences:Error' | abpLocalization }}</span>
+          <button type="button" class="btn btn-outline-danger btn-sm" (click)="load()" data-testid="retry-button">
+            <i class="fas fa-redo me-1"></i>{{ '::Preferences:Retry' | abpLocalization }}
+          </button>
+        </div>
+      }
+
+      <!-- 3. Contenido -->
+      @if (!isLoading && !hasError) {
+        <!-- Opción de mostrar alertas -->
+        <div class="form-check form-switch mb-4">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            role="switch"
+            id="showAlertsSwitch"
+            [(ngModel)]="showAlertsOnScreen"
+            (ngModelChange)="saveSuccess = false"
+            data-testid="show-alerts-switch"
+          />
+          <label class="form-check-label fw-semibold" for="showAlertsSwitch">
+            {{ '::Preferences:ShowAlerts' | abpLocalization }}
+          </label>
+          <div class="form-text">{{ '::Preferences:ShowAlertsHelp' | abpLocalization }}</div>
+        </div>
+
+        <!-- Agregar términos -->
+        <h5 class="mb-2">{{ '::Preferences:WatchedTerms' | abpLocalization }}</h5>
+        <div class="input-group mb-1">
+          <input
+            type="text"
+            class="form-control"
+            [class.is-invalid]="termError"
+            [(ngModel)]="newTerm"
+            (keydown.enter)="addTerm(); $event.preventDefault()"
+            [placeholder]="'::Preferences:AddPlaceholder' | abpLocalization"
+            data-testid="new-term-input"
+          />
+          <button type="button" class="btn btn-primary" (click)="addTerm()" data-testid="add-term-button">
+            <i class="fas fa-plus me-1"></i>{{ '::Preferences:Add' | abpLocalization }}
+          </button>
+        </div>
+        @if (termError) {
+          <div class="text-danger small mb-2" data-testid="term-error">
+            {{ ('::Preferences:TermError:' + termError) | abpLocalization }}
+          </div>
+        }
+
+        <!-- Sugerencias -->
+        <div class="my-2">
+          <span class="small text-muted me-2">{{ '::Preferences:Suggestions' | abpLocalization }}:</span>
+          @for (term of suggestedTerms; track term) {
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm me-1 mb-1"
+              [disabled]="isWatched(term)"
+              (click)="addTerm(term)"
+            >
+              + {{ term }}
+            </button>
+          }
+        </div>
+
+        <!-- Lista de términos -->
+        @if (watchedTerms.length === 0) {
+          <p class="text-muted my-3" data-testid="terms-empty">{{ '::Preferences:Empty' | abpLocalization }}</p>
+        } @else {
+          <div class="d-flex flex-wrap gap-2 my-3">
+            @for (term of watchedTerms; track term) {
+              <span class="badge rounded-pill text-bg-light border d-inline-flex align-items-center px-3 py-2" data-testid="watched-term">
+                {{ term }}
+                <button
+                  type="button"
+                  class="btn-close ms-2"
+                  (click)="removeTerm(term)"
+                  [attr.aria-label]="'::Preferences:Remove' | abpLocalization"
+                ></button>
+              </span>
+            }
+          </div>
+        }
+
+        <!-- Guardar -->
+        <div class="d-flex align-items-center gap-3">
+          <button type="button" class="btn btn-success" (click)="save()" [disabled]="isSaving" data-testid="save-button">
+            @if (isSaving) {
+              <span class="spinner-border spinner-border-sm me-1"></span>
+            } @else {
+              <i class="fas fa-save me-1"></i>
+            }
+            {{ '::Preferences:Save' | abpLocalization }}
+          </button>
+          @if (saveSuccess) {
+            <span class="text-success small" data-testid="save-success">
+              <i class="fas fa-check me-1"></i>{{ '::Preferences:SaveSuccess' | abpLocalization }}
+            </span>
+          }
+        </div>
+        @if (saveError) {
+          <div class="alert alert-danger mt-3 mb-0" role="alert" data-testid="save-error">
+            {{ '::Preferences:SaveError' | abpLocalization }}
+          </div>
+        }
+
+        <!-- Probar un producto (RF-12 / RN-02) -->
+        <hr class="my-4" />
+        <h5 class="mb-1">{{ '::Preferences:Test:Title' | abpLocalization }}</h5>
+        <p class="text-muted small">{{ '::Preferences:Test:Help' | abpLocalization }}</p>
+
+        <div class="row g-3">
+          <div class="col-12 col-md-7">
+            <label for="testIngredients" class="form-label small fw-semibold">
+              {{ '::Preferences:Test:Ingredients' | abpLocalization }}
+            </label>
+            <textarea
+              id="testIngredients"
+              class="form-control"
+              rows="2"
+              [(ngModel)]="testIngredients"
+              [placeholder]="'::Preferences:Test:IngredientsPlaceholder' | abpLocalization"
+            ></textarea>
+          </div>
+          <div class="col-12 col-md-5">
+            <label for="testAllergens" class="form-label small fw-semibold">
+              {{ '::Preferences:Test:Allergens' | abpLocalization }}
+            </label>
+            <input
+              id="testAllergens"
+              type="text"
+              class="form-control"
+              [(ngModel)]="testAllergensText"
+              [placeholder]="'::Preferences:Test:AllergensPlaceholder' | abpLocalization"
+            />
+          </div>
+        </div>
+
+        <button type="button" class="btn btn-outline-primary mt-3" (click)="checkProduct()" data-testid="check-product-button">
+          <i class="fas fa-search me-1"></i>{{ '::Preferences:Test:Check' | abpLocalization }}
+        </button>
+
+        @if (hasCheckedProduct) {
+          <div class="mt-3" data-testid="check-result">
+            <app-compatibility-badge [ingredients]="checkedIngredients" [allergens]="checkedAllergens"></app-compatibility-badge>
+          </div>
+        }
+      }
+    </div>
+  </div>
+</div>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="Code Coverage" uri="datacollector://Microsoft/CodeCoverage/2.0" assemblyQualifiedName="Microsoft.VisualStudio.Coverage.DynamicCoverageDataCollector, Microsoft.VisualStudio.TraceDataCollector, Version=11.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+        <Configuration>
+          <CodeCoverage>
+            <!-- Excluir ensamblados de pruebas -->
+            <IncludeTestAssembly>False</IncludeTestAssembly>
+
+            <!-- Incluir únicamente los ensamblados propios de Domain y Application -->
+            <ModulePaths>
+              <Include>
+                <ModulePath>.*[/\\]SmartPantry\.Domain\.dll$</ModulePath>
+                <ModulePath>.*[/\\]SmartPantry\.Application\.dll$</ModulePath>
+              </Include>
+            </ModulePaths>
+
+            <!-- Excluir DTOs, migraciones, código generado y clases dedicadas sólo a configuración, semillas o arranque -->
+            <Sources>
+              <Exclude>
+                <Source>.*Dto\.cs$</Source>
+                <Source>.*[/\\]Migrations[/\\].*</Source>
+                <Source>.*[/\\]obj[/\\].*</Source>
+                <Source>.*\.g\.cs$</Source>
+                <Source>.*[/\\]Properties[/\\]AssemblyInfo\.cs$</Source>
+                <Source>.*Module\.cs$</Source>
+                <Source>.*Consts\.cs$</Source>
+                <Source>.*Setting.*Provider\.cs$</Source>
+                <Source>.*Settings\.cs$</Source>
+                <Source>.*DataSeedContributor\.cs$</Source>
+                <Source>.*[/\\]Data[/\\].*Db.*Migrator.*\.cs$</Source>
+                <Source>.*[/\\]Data[/\\]SmartPantryDbMigrationService\.cs$</Source>
+                <Source>.*[/\\]SmartPantryAppService\.cs$</Source>
+              </Exclude>
+            </Sources>
+          </CodeCoverage>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

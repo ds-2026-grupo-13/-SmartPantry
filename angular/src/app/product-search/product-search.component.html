@@ -1,0 +1,295 @@
+﻿<div class="container-fluid py-3 product-search-page">
+  <div class="card shadow-sm">
+    <div class="card-header">
+      <h2 class="card-title mb-1">{{ '::ProductSearch:Title' | abpLocalization }}</h2>
+      <p class="text-muted mb-0 small">{{ '::ProductSearch:Subtitle' | abpLocalization }}</p>
+    </div>
+
+    <div class="card-body">
+      <!-- Selector del modo de bÃºsqueda: RF-05 por cÃ³digo, RF-06 por texto -->
+      <div class="btn-group mb-3" role="group" [attr.aria-label]="'::ProductSearch:Mode:Label' | abpLocalization">
+        <button
+          type="button"
+          class="btn"
+          [class.btn-primary]="mode === 'barcode'"
+          [class.btn-outline-primary]="mode !== 'barcode'"
+          (click)="switchMode('barcode')"
+          data-testid="mode-barcode"
+        >
+          <i class="fas fa-barcode me-1"></i>
+          {{ '::ProductSearch:Mode:Barcode' | abpLocalization }}
+        </button>
+        <button
+          type="button"
+          class="btn"
+          [class.btn-primary]="mode === 'text'"
+          [class.btn-outline-primary]="mode !== 'text'"
+          (click)="switchMode('text')"
+          data-testid="mode-text"
+        >
+          <i class="fas fa-search me-1"></i>
+          {{ '::ProductSearch:Mode:Text' | abpLocalization }}
+        </button>
+      </div>
+
+      <form class="row g-2 align-items-end mb-4" (ngSubmit)="search()">
+        <div class="col-sm-9 col-md-10">
+          <label for="searchInput" class="form-label small fw-semibold">
+            {{ mode === 'barcode' ? ('::ProductSearch:Label:Barcode' | abpLocalization) : ('::ProductSearch:Label:Text' | abpLocalization) }}
+          </label>
+          <input
+            id="searchInput"
+            name="searchInput"
+            type="text"
+            class="form-control"
+            autocomplete="off"
+            [attr.placeholder]="(mode === 'barcode' ? '::ProductSearch:Placeholder:Barcode' : '::ProductSearch:Placeholder:Text') | abpLocalization"
+            [(ngModel)]="query"
+            
+            data-testid="search-input"
+          />
+        </div>
+        <div class="col-sm-3 col-md-2 d-grid">
+          <button type="submit" class="btn btn-primary" data-testid="search-button">
+            <i class="fas fa-search me-1"></i>
+            {{ '::ProductSearch:Action:Search' | abpLocalization }}
+          </button>
+        </div>
+      </form>
+
+      <!-- 1. Estado de carga -->
+      @if (isLoading) {
+        <div class="text-center py-5" data-testid="search-loading">
+          <div class="spinner-border text-primary mb-3" role="status">
+            <span class="visually-hidden">{{ '::ProductSearch:Loading' | abpLocalization }}</span>
+          </div>
+          <p class="text-muted mb-0">{{ '::ProductSearch:Loading' | abpLocalization }}</p>
+        </div>
+      }
+
+      <!-- 2. Estado de error, con reintento -->
+      @if (!isLoading && hasError) {
+        <div
+          class="alert alert-danger d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3"
+          role="alert"
+          data-testid="search-error"
+        >
+          <div>
+            <i class="fas fa-exclamation-triangle me-2"></i>
+            <span>{{ '::ProductSearch:Error' | abpLocalization }}</span>
+          </div>
+          <button type="button" class="btn btn-outline-danger btn-sm" (click)="retry()" data-testid="retry-button">
+            <i class="fas fa-redo me-1"></i>
+            {{ '::ProductSearch:Retry' | abpLocalization }}
+          </button>
+        </div>
+      }
+
+      <!-- 3. Respuesta del proveedor: no encontrado, sin resultados, lÃ­mite o no disponible (RF-09) -->
+      @if (!isLoading && !hasError && lookupResult && lookupResult.status !== ExternalProductLookupStatus.Found) {
+        <div class="alert alert-info d-flex align-items-center" role="alert" data-testid="search-status">
+          <i class="fas fa-info-circle me-2"></i>
+          <span>{{ statusMessageKey(lookupResult.status) | abpLocalization }}</span>
+        </div>
+      }
+
+      <!-- 3b. Estado del proveedor en modo texto: limite de consultas o proveedor no disponible (RF-09) -->
+      @if (
+        !isLoading &&
+        !hasError &&
+        mode === 'text' &&
+        searchStatus !== null &&
+        searchStatus !== ExternalProductLookupStatus.Found &&
+        searchStatus !== ExternalProductLookupStatus.EmptyResults
+      ) {
+        <div class="alert alert-info d-flex align-items-center" role="alert" data-testid="search-status">
+          <i class="fas fa-info-circle me-2"></i>
+          <span>{{ statusMessageKey(searchStatus) | abpLocalization }}</span>
+        </div>
+      }
+
+      <!-- 4. Busqueda por texto sin coincidencias (solo cuando el proveedor indico que no hay resultados) -->
+      @if (!isLoading && !hasError && mode === 'text' && searchStatus === ExternalProductLookupStatus.EmptyResults) {
+        <div class="text-center py-5 border rounded" data-testid="search-empty">
+          <i class="fas fa-search fa-2x text-muted mb-3"></i>
+          <p class="mb-0">{{ '::ProductSearch:Status:EmptyResults' | abpLocalization }}</p>
+        </div>
+      }
+
+      <!-- 5. Resultados de la bÃºsqueda por texto -->
+      @if (!isLoading && !hasError && items.length > 0) {
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="small text-muted" data-testid="search-total">
+            {{ '::ProductSearch:Results:Count' | abpLocalization:totalCount.toString() }}
+          </span>
+        </div>
+
+        <ul class="list-group mb-3" data-testid="search-results">
+          @for (item of items; track item.barcode) {
+            <li class="list-group-item list-group-item-action d-flex align-items-center gap-3">
+              <button
+                type="button"
+                class="btn btn-link p-0 text-start flex-grow-1"
+                (click)="openDetail(item)"
+                [attr.data-testid]="'search-result-row'"
+              >
+                <span class="fw-semibold">{{ item.name || (missingKey('Name') | abpLocalization) }}</span>
+                <span class="text-muted small ms-2">
+                  {{ item.brand || (missingKey('Brand') | abpLocalization) }}
+                </span>
+                <span class="text-muted small ms-2 d-block">{{ item.barcode }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+
+        <!-- PaginaciÃ³n -->
+        @if (pageCount > 1) {
+          <nav data-testid="search-pagination">
+            <ul class="pagination pagination-sm justify-content-center mb-0">
+              <li class="page-item" [class.disabled]="!canGoPrevious">
+                <button
+                  type="button"
+                  class="page-link"
+                  (click)="goToPage(page - 1)"
+                  [disabled]="!canGoPrevious"
+                  data-testid="page-previous"
+                >
+                  {{ '::ProductSearch:Pagination:Previous' | abpLocalization }}
+                </button>
+              </li>
+              <li class="page-item disabled">
+                <span class="page-link" data-testid="page-current">{{ page }} / {{ pageCount }}</span>
+              </li>
+              <li class="page-item" [class.disabled]="!canGoNext">
+                <button
+                  type="button"
+                  class="page-link"
+                  (click)="goToPage(page + 1)"
+                  [disabled]="!canGoNext"
+                  data-testid="page-next"
+                >
+                  {{ '::ProductSearch:Pagination:Next' | abpLocalization }}
+                </button>
+              </li>
+            </ul>
+          </nav>
+        }
+      }
+
+      <!-- 6. Ficha de detalle (RF-07) -->
+      @if (detail) {
+        <div class="card mt-4" data-testid="product-detail">
+          <div class="card-header d-flex justify-content-between align-items-center gap-2 flex-wrap">
+            <h3 class="h6 mb-0">{{ '::ProductSearch:Detail:Title' | abpLocalization }}</h3>
+            <div class="d-flex gap-2">
+              <button
+                type="button"
+                class="btn btn-sm btn-primary"
+                (click)="addToPantry(detail)"
+                data-testid="detail-add-to-pantry"
+              >
+                <i class="fas fa-plus me-1"></i>
+                {{ '::ProductSearch:Detail:AddToPantry' | abpLocalization }}
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-secondary"
+                (click)="closeDetail()"
+                data-testid="detail-close"
+              >
+                {{ '::ProductSearch:Detail:Close' | abpLocalization }}
+              </button>
+            </div>
+          </div>
+
+          <div class="card-body">
+            <!-- Advertencia informativa de compatibilidad con preferencias del usuario (RF-12 / RN-02) -->
+            <div class="mb-3" data-testid="detail-compatibility">
+              <app-compatibility-badge
+                [ingredients]="detail.ingredientsText"
+                [allergens]="detail.allergens"
+              ></app-compatibility-badge>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-md-4 text-center">
+                @if (detail.imageUrl) {
+                  <img
+                    [src]="detail.imageUrl"
+                    [alt]="detail.name || ''"
+                    class="img-fluid rounded border"
+                    style="max-height: 200px"
+                    data-testid="detail-image"
+                  />
+                } @else {
+                  <div class="border rounded py-5 text-muted" data-testid="missing-Image">
+                    <i class="fas fa-image fa-2x d-block mb-2"></i>
+                    {{ missingKey('Image') | abpLocalization }}
+                  </div>
+                }
+              </div>
+
+              <div class="col-md-8">
+                <dl class="row mb-0">
+                  <dt class="col-sm-4">{{ '::ProductSearch:Detail:Name' | abpLocalization }}</dt>
+                  <dd class="col-sm-8" [class.text-muted]="!detail.name" [attr.data-testid]="detail.name ? 'detail-name' : 'missing-Name'">
+                    {{ detail.name || (missingKey('Name') | abpLocalization) }}
+                  </dd>
+
+                  <dt class="col-sm-4">{{ '::ProductSearch:Detail:Brand' | abpLocalization }}</dt>
+                  <dd class="col-sm-8" [class.text-muted]="!detail.brand" [attr.data-testid]="detail.brand ? 'detail-brand' : 'missing-Brand'">
+                    {{ detail.brand || (missingKey('Brand') | abpLocalization) }}
+                  </dd>
+
+                  <dt class="col-sm-4">{{ '::ProductSearch:Detail:Barcode' | abpLocalization }}</dt>
+                  <dd class="col-sm-8" data-testid="detail-barcode">{{ detail.barcode }}</dd>
+
+                  <dt class="col-sm-4">{{ '::ProductSearch:Detail:Quantity' | abpLocalization }}</dt>
+                  <dd class="col-sm-8" [class.text-muted]="!detail.quantity" [attr.data-testid]="detail.quantity ? 'detail-quantity' : 'missing-Quantity'">
+                    {{ detail.quantity || (missingKey('Quantity') | abpLocalization) }}
+                  </dd>
+
+                  <dt class="col-sm-4">{{ '::ProductSearch:Detail:Categories' | abpLocalization }}</dt>
+                  <dd class="col-sm-8" [class.text-muted]="!detail.categories?.length" [attr.data-testid]="detail.categories?.length ? 'detail-categories' : 'missing-Categories'">
+                    {{ detail.categories?.length ? joinList(detail.categories) : (missingKey('Categories') | abpLocalization) }}
+                  </dd>
+
+                  <dt class="col-sm-4">{{ '::ProductSearch:Detail:Ingredients' | abpLocalization }}</dt>
+                  <dd class="col-sm-8" [class.text-muted]="!detail.ingredientsText" [attr.data-testid]="detail.ingredientsText ? 'detail-ingredients' : 'missing-Ingredients'">
+                    {{ detail.ingredientsText || (missingKey('Ingredients') | abpLocalization) }}
+                  </dd>
+
+                  <dt class="col-sm-4">{{ '::ProductSearch:Detail:Allergens' | abpLocalization }}</dt>
+                  <dd class="col-sm-8" [class.text-muted]="!detail.allergens?.length" [attr.data-testid]="detail.allergens?.length ? 'detail-allergens' : 'missing-Allergens'">
+                    {{ detail.allergens?.length ? joinList(detail.allergens) : (missingKey('Allergens') | abpLocalization) }}
+                  </dd>
+
+                  <dt class="col-sm-4">{{ '::ProductSearch:Detail:NutriScore' | abpLocalization }}</dt>
+                  <dd class="col-sm-8" [attr.data-testid]="detail.nutriScore ? 'detail-nutriscore' : 'missing-NutriScore'">
+                    @if (detail.nutriScore) {
+                      <span class="badge nutriscore-badge" [attr.data-grade]="detail.nutriScore | uppercase">
+                        {{ '::ProductSearch:Detail:NutriScore' | abpLocalization }} {{ detail.nutriScore | uppercase }}
+                      </span>
+                    } @else {
+                      <span class="text-muted">{{ missingKey('NutriScore') | abpLocalization }}</span>
+                    }
+                  </dd>
+
+                  <dt class="col-sm-4">{{ '::ProductSearch:Detail:NovaGroup' | abpLocalization }}</dt>
+                  <dd class="col-sm-8" [attr.data-testid]="detail.novaGroup ? 'detail-novagroup' : 'missing-NovaGroup'">
+                    @if (detail.novaGroup) {
+                      {{ '::ProductSearch:Detail:NovaGroup' | abpLocalization }} {{ detail.novaGroup }}
+                    } @else {
+                      <span class="text-muted">{{ missingKey('NovaGroup') | abpLocalization }}</span>
+                    }
+                  </dd>
+                </dl>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+</div>

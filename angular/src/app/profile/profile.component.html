@@ -1,0 +1,128 @@
+<div class="container py-3">
+  <div class="mb-3">
+    <h2 class="mb-1">{{ '::Profile:Title' | abpLocalization }}</h2>
+    <p class="text-muted mb-0">{{ '::Profile:Subtitle' | abpLocalization }}</p>
+  </div>
+
+  @if (isLoading) {
+    <div class="text-center py-5" data-testid="profile-loading">
+      <div class="spinner-border text-primary mb-2" role="status" aria-hidden="true"></div>
+      <p class="text-muted mb-0">{{ '::Profile:Loading' | abpLocalization }}</p>
+    </div>
+  } @else if (hasError) {
+    <div class="alert alert-danger d-flex justify-content-between align-items-center" data-testid="profile-error">
+      <span>{{ '::Profile:Error' | abpLocalization }}</span>
+      <button type="button" class="btn btn-sm btn-outline-danger" (click)="loadProfile()" data-testid="profile-retry">
+        {{ '::Profile:Retry' | abpLocalization }}
+      </button>
+    </div>
+  } @else if (profile) {
+    <div class="card">
+      <div class="card-body">
+        <div class="row g-4 align-items-center">
+          <div class="col-md-3 text-center">
+            @if (activePreviewUrl) {
+              <img
+                [src]="activePreviewUrl"
+                alt="Avatar"
+                class="profile-avatar rounded-circle border"
+                (error)="onPhotoPreviewError()"
+                data-testid="profile-avatar-img"
+              />
+            } @else {
+              <div class="profile-avatar-fallback rounded-circle mx-auto" data-testid="profile-avatar-fallback">
+                {{ initials }}
+              </div>
+            }
+          </div>
+
+          <div class="col-md-9">
+            <dl class="row mb-4">
+              <dt class="col-sm-3 text-muted">{{ '::Profile:UserName' | abpLocalization }}</dt>
+              <dd class="col-sm-9">{{ profile.userName }}</dd>
+
+              <dt class="col-sm-3 text-muted">{{ '::Profile:Email' | abpLocalization }}</dt>
+              <dd class="col-sm-9">{{ profile.email || '-' }}</dd>
+
+              <dt class="col-sm-3 text-muted">{{ '::Profile:FullName' | abpLocalization }}</dt>
+              <dd class="col-sm-9">{{ (profile.name || '') + ' ' + (profile.surname || '') || '-' }}</dd>
+            </dl>
+
+            <div class="mb-4">
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-primary"
+                (click)="goToAccountManage()"
+                data-testid="profile-manage-account-button"
+              >
+                <i class="fas fa-user-edit me-1"></i>
+                {{ '::Profile:ManageAccount' | abpLocalization }}
+              </button>
+              <div class="form-text">{{ '::Profile:ManageAccountHint' | abpLocalization }}</div>
+            </div>
+
+            <form [formGroup]="form" (ngSubmit)="savePhoto()" novalidate>
+              <div class="mb-3">
+                <label for="profile-photo-url" class="form-label">
+                  {{ '::Profile:PhotoUrl' | abpLocalization }}
+                </label>
+                <input
+                  id="profile-photo-url"
+                  type="url"
+                  class="form-control"
+                  formControlName="profilePhotoUrl"
+                  [placeholder]="'::Profile:PhotoUrlPlaceholder' | abpLocalization"
+                  (input)="previewImageError = false"
+                  data-testid="profile-photo-input"
+                />
+                <div class="form-text">{{ '::Profile:PhotoHint' | abpLocalization }}</div>
+
+                @if (form.controls.profilePhotoUrl.touched && form.controls.profilePhotoUrl.errors) {
+                  <div class="text-danger small mt-1" data-testid="profile-photo-validation-error">
+                    @if (form.controls.profilePhotoUrl.errors['invalidUrl']) {
+                      {{ '::Profile:Validation:InvalidUrl' | abpLocalization }}
+                    } @else if (form.controls.profilePhotoUrl.errors['maxlength']) {
+                      {{ '::Profile:Validation:MaxLength' | abpLocalization }}
+                    }
+                  </div>
+                }
+              </div>
+
+              @if (saveSuccess) {
+                <div class="alert alert-success py-2" data-testid="profile-save-success">
+                  {{ '::Profile:SavedSuccess' | abpLocalization }}
+                </div>
+              }
+
+              @if (saveError) {
+                <div class="alert alert-danger py-2" data-testid="profile-save-error">
+                  {{ '::Profile:SaveError' | abpLocalization }}
+                </div>
+              }
+
+              <div class="d-flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  class="btn btn-primary"
+                  [disabled]="isSaving"
+                  data-testid="profile-save-button"
+                >
+                  {{ (isSaving ? '::Profile:Saving' : '::Profile:SavePhoto') | abpLocalization }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary"
+                  [disabled]="isSaving || !profile.profilePhotoUrl"
+                  (click)="removePhoto()"
+                  data-testid="profile-remove-button"
+                >
+                  {{ '::Profile:RemovePhoto' | abpLocalization }}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>
