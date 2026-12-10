@@ -96,7 +96,8 @@ public class SmartPantryHttpApiHostModule : AbpModule
         var configuration = context.Services.GetConfiguration();
         var hostingEnvironment = context.Services.GetHostingEnvironment();
 
-        if (!configuration.GetValue<bool>("App:DisablePII"))
+        // Seguro por defecto: solo se habilita PII si una configuración local no versionada fija App:DisablePII = false.
+        if (!configuration.GetValue("App:DisablePII", true))
         {
             Microsoft.IdentityModel.Logging.IdentityModelEventSource.ShowPII = true;
             Microsoft.IdentityModel.Logging.IdentityModelEventSource.LogCompleteSecurityArtifact = true;

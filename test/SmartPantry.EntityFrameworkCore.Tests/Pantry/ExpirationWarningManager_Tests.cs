@@ -1,9 +1,12 @@
 using System;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Shouldly;
+using SmartPantry.BackgroundWorkers;
 using Volo.Abp.Domain.Repositories;
+using Volo.Abp.Security.Claims;
 using Xunit;
 
 namespace SmartPantry.Pantry;
@@ -261,5 +264,70 @@ public class ExpirationWarningManager_Tests : SmartPantry.EntityFrameworkCore.Sm
         {
             await _warningRepository.InsertAsync(warning2, autoSave: true);
         });
+    }
+
+    [Fact]
+    public async Task Should_Execute_ExpirationWarningWorker_Twice_Without_Login_And_Create_Or_Update_Warnings_Without_Duplicates()
+    {
+        await ClearDataAsync();
+
+        var worker = GetRequiredService<ExpirationWarningWorker>();
+        var principalAccessor = GetRequiredService<ICurrentPrincipalAccessor>();
+
+        var todayUtc = DateTime.UtcNow.Date;
+        var ownerId = Guid.NewGuid();
+
+        // Persistimos ítems reales en SQLite: uno próximo a vencer, uno vencido y uno fuera del umbral
+        var dueSoonItem = await _pantryItemRepository.InsertAsync(
+            new PantryItem(Guid.NewGuid(), ownerId, Guid.NewGuid(), todayUtc.AddDays(2), PantryItemStatus.Active),
+            autoSave: true);
+
+        var expiredItem = await _pantryItemRepository.InsertAsync(
+            new PantryItem(Guid.NewGuid(), ownerId, Guid.NewGuid(), todayUtc.AddDays(-1), PantryItemStatus.Active),
+            autoSave: true);
+
+        var farItem = await _pantryItemRepository.InsertAsync(
+            new PantryItem(Guid.NewGuid(), ownerId, Guid.NewGuid(), todayUtc.AddDays(20), PantryItemStatus.Active),
+            autoSave: true);
+
+        // El worker es un proceso interno y debe funcionar sin sesión de usuario autenticada
+        var anonymous = new ClaimsPrincipal(new ClaimsIdentity());
+        using (principalAccessor.Change(anonymous))
+        {
+            // 1. Primera ejecución de ExpirationWarningWorker
+            await worker.ExecuteOnceAsync();
+
+            var warningsAfterFirstRun = await WithUnitOfWorkAsync(() => _warningRepository.GetListAsync());
+            warningsAfterFirstRun.Count.ShouldBe(2);
+            warningsAfterFirstRun.ShouldContain(w => w.PantryItemId == dueSoonItem.Id && w.IsActive);
+            warningsAfterFirstRun.ShouldContain(w => w.PantryItemId == expiredItem.Id && w.IsActive);
+            warningsAfterFirstRun.ShouldNotContain(w => w.PantryItemId == farItem.Id);
+
+            var firstWarningId = warningsAfterFirstRun.Single(w => w.PantryItemId == dueSoonItem.Id).Id;
+
+            // 2. Segunda ejecución de ExpirationWarningWorker con los mismos datos: no debe crear duplicados
+            await worker.ExecuteOnceAsync();
+
+            var warningsAfterSecondRun = await WithUnitOfWorkAsync(() => _warningRepository.GetListAsync());
+            warningsAfterSecondRun.Count.ShouldBe(2);
+            warningsAfterSecondRun.Single(w => w.PantryItemId == dueSoonItem.Id).Id.ShouldBe(firstWarningId);
+
+            // 3. Si cambia la fecha de vencimiento dentro del umbral y el worker vuelve a ejecutarse, actualiza sin duplicar
+            await WithUnitOfWorkAsync(async () =>
+            {
+                var tracked = await _pantryItemRepository.GetAsync(dueSoonItem.Id);
+                tracked.SetExpirationDate(todayUtc.AddDays(1));
+                await _pantryItemRepository.UpdateAsync(tracked, autoSave: true);
+            });
+
+            await worker.ExecuteOnceAsync();
+
+            var warningsAfterThirdRun = await WithUnitOfWorkAsync(() => _warningRepository.GetListAsync());
+            warningsAfterThirdRun.Count.ShouldBe(2);
+            var updatedWarning = warningsAfterThirdRun.Single(w => w.PantryItemId == dueSoonItem.Id);
+            updatedWarning.Id.ShouldBe(firstWarningId);
+            updatedWarning.ExpirationDate.ShouldBe(todayUtc.AddDays(1));
+            updatedWarning.IsActive.ShouldBeTrue();
+        }
     }
 }
