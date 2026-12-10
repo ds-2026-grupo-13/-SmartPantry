@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SmartPantry.Pantry;
 using Volo.Abp.BackgroundWorkers;
+using Volo.Abp.DependencyInjection;
 using Volo.Abp.Threading;
 using Volo.Abp.Uow;
 
@@ -22,6 +23,16 @@ public class ExpirationWarningWorker : AsyncPeriodicBackgroundWorkerBase
     {
         // Se define el período de ejecución: cada 1 hora (3600000 ms)
         Timer.Period = 3600000;
+    }
+
+    /// <summary>
+    /// Ejecuta un ciclo completo del worker resolviendo su propio scope y unidad de trabajo (RF-15).
+    /// </summary>
+    public async Task ExecuteOnceAsync()
+    {
+        using var scope = ServiceScopeFactory.CreateScope();
+        LazyServiceProvider ??= scope.ServiceProvider.GetRequiredService<IAbpLazyServiceProvider>();
+        await DoWorkAsync(new PeriodicBackgroundWorkerContext(scope.ServiceProvider));
     }
 
     protected override async Task DoWorkAsync(PeriodicBackgroundWorkerContext workerContext)

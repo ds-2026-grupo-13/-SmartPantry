@@ -1,6 +1,8 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using SmartPantry.BackgroundWorkers;
 using Volo.Abp;
+using Volo.Abp.BackgroundWorkers;
 using Volo.Abp.Data;
 using Volo.Abp.EntityFrameworkCore;
 using Volo.Abp.EntityFrameworkCore.Sqlite;
@@ -13,6 +15,7 @@ using Volo.Abp.Uow;
 namespace SmartPantry.EntityFrameworkCore;
 
 [DependsOn(
+    typeof(AbpBackgroundWorkersModule),
     typeof(AbpOpenIddictEntityFrameworkCoreModule),
     typeof(SmartPantryEntityFrameworkCoreModule),
     typeof(SmartPantryApplicationTestModule),
@@ -40,6 +43,7 @@ public class SmartPantryEntityFrameworkCoreTestModule : AbpModule
             options.IsDynamicPermissionStoreEnabled = false;
         });
         context.Services.AddAlwaysDisableUnitOfWorkTransaction();
+        context.Services.AddTransient<ExpirationWarningWorker>();
 
         ConfigureInMemorySqlite(context.Services);
 
